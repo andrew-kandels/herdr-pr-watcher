@@ -118,9 +118,9 @@ export function dotFor(baseline, latest) {
 export const NOTIFY_COLORS = new Set(["red", "orange", "green"]);
 export const LEVEL = { red: "error", orange: "warning", green: "success" };
 
-// The notification: a fixed title, and a body that starts with the reason, then the pull request.
-export const NOTIFY_TITLE = "Pull request activity";
-export const notificationBody = (reason, repo, number, title) => `${reason} · ${repo} #${number} ${title}`;
+// The notification: the title names the reason; the body names the pull request.
+export const notificationTitle = (reason) => `PR Activity: ${reason}`;
+export const notificationBody = (repo, number, title) => `${repo} #${number} ${title}`;
 
 // Whether a color change notifies: once per change into red, orange or green. `notified` is the
 // color last notified (kept per item, so a restart does not repeat it). Going back to gray lets the

@@ -5,7 +5,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, layout, notify, checking, readTextFile, appHome } from "herdr";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, NOTIFY_TITLE, notificationBody } from "./logic.js";
+import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody } from "./logic.js";
 
 const MOD = "pr-watch";
 const TICK_MS = 3000;            // a cheap look at visibility and the poll clock (no gh)
@@ -109,8 +109,8 @@ export default class PrWatch extends View {
     item.notified = step.next;
     if (!step.notify || !this.config.notifications) return;
     notify({
-      title: NOTIFY_TITLE,
-      body: notificationBody(reasonFor(color, item.baseline, snap), item.repo, item.number, snap.title),
+      title: notificationTitle(reasonFor(color, item.baseline, snap)),
+      body: notificationBody(item.repo, item.number, snap.title),
       level: LEVEL[color],
       action: this.blockId ? { name: "layout.show", args: { id: this.blockId } } : undefined,
     });
