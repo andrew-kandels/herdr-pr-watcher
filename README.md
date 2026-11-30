@@ -7,7 +7,7 @@ Everything comes from the `gh` command, so there is no token to set up.
 ## Install
 
 1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is only needed to run the tests.
-2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. The run-time files are `main.js`, `logic.js`, `github.js`, `agents.js`, `mod.json`, `package.json` and the `capture/` folder (`record.mjs`, `queue.mjs`, `opencode-plugin.js`).
+2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. The run-time files are `main.js`, `logic.js`, `github.js`, `agents.js`, `mod.json`, `package.json` the `capture/` folder (`record.mjs`, `queue.mjs`, `opencode-plugin.js`) and the `icons/` folder.
 3. Add a column for the panel to your layout. Herdr does not add it for you, so give the mod a block with a fixed id. In your layout file (`~/.config/herdr-app/layouts/<name>.json`), add a child to the root row:
 
    ```json

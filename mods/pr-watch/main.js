@@ -1,7 +1,7 @@
 // PR Watch: a panel that follows GitHub pull requests through `gh`. Each tracked pull request is a row
 // with a dot: gray until something needs a look, then red, orange or green (logic.js). Clicking a row
 // opens it on GitHub and clears the dot; the checkbox stops tracking it.
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome } from "herdr";
 import * as fs from "fs/promises";
@@ -278,12 +278,12 @@ export default class PrWatch extends View {
           .text_color(Object.values(this.autoStatus ?? {}).includes("on") ? t.accent : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .tooltip(this.autoOpen ? "Hide agent auto-add" : "Agent auto-add")
           .on_click((_e, cx) => this.toggleAutoSection(cx))
-          .child("⚙"))
+          .child(svg("mods/pr-watch/icons/gear.svg").size(16).flex_none()))
         .child(div().id("pr-watch-refresh").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
           .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .tooltip(this.busy ? "Refreshing…" : "Refresh now")
           .on_click((_e, cx) => this.poll(cx))
-          .child("⟳")))
+          .child(svg("mods/pr-watch/icons/refresh.svg").size(16).flex_none())))
       .child(h_flex().flex_none().px(12).py(8).child(h_flex().flex_1().min_w(0).h(28).px(8).items_center().rounded(6).border_1().border_color(t.border)
         .child(Input.new(this.field).h_full().flex_1().min_w(0).text_size(12).text_color(t.foreground))))
       .when(this.autoOpen, (el) => el.child(autoSection(this, t)))
