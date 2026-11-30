@@ -1,7 +1,7 @@
 // The gh calls: one GraphQL read of a pull request, a compare for how far its branch is behind, and
 // the signed-in login. Each rejects with a readable Error (gh's stderr or GraphQL's first message).
 import { exec } from "herdr";
-import { buildSnapshot, graphqlPr } from "./logic.js";
+import { buildSnapshot, graphqlPr, ghProblem } from "./logic.js";
 
 const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
@@ -21,7 +21,13 @@ const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   }
 }`;
 
-const ghError = (r) => (r.stderr || "").trim() || `gh exited with code ${r.code}`;
+// A readable Error for a failed gh call; `auth` is set when the person needs to sign in.
+function ghError(r) {
+  const problem = ghProblem(r.code, r.stderr);
+  const e = new Error(problem.message);
+  e.auth = problem.auth;
+  return e;
+}
 
 async function graphql(query, vars) {
   const args = ["api", "graphql", "-f", `query=${query}`];
@@ -30,7 +36,7 @@ async function graphql(query, vars) {
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { /* not JSON: gh's own error below */ }
   if (json?.errors?.length) throw new Error(json.errors[0].message);
-  if (r.code !== 0) throw new Error(ghError(r));
+  if (r.code !== 0) throw ghError(r);
   if (!json) throw new Error("GitHub returned an unreadable response (not JSON)");
   return json;
 }
@@ -52,6 +58,6 @@ export async function fetchSnapshot(ref) {
 
 export async function fetchViewer() {
   const r = await exec("gh", ["api", "user", "--jq", ".login"]);
-  if (r.code !== 0) throw new Error(ghError(r));
+  if (r.code !== 0) throw ghError(r);
   return r.stdout.trim();
 }

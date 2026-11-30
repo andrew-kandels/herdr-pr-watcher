@@ -6,7 +6,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome } from "herdr";
 import * as fs from "fs/promises";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry } from "./logic.js";
+import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, SIGN_IN } from "./logic.js";
 import { AGENTS, agentStatus, enable, disable } from "./agents.js";
 
 const MOD = "pr-watch";
@@ -30,6 +30,7 @@ const agentsIO = {
 };
 
 const message = (e) => String(e?.message || e);
+const authFailure = (e) => e?.auth === true;
 
 function loadItems() {
   try { const list = JSON.parse(localStorage.getItem(ITEMS_KEY) ?? "[]"); return Array.isArray(list) ? list : []; } catch { return []; }
@@ -59,6 +60,7 @@ export default class PrWatch extends View {
     this.configNote = null;
     this.configReady = Promise.resolve();
     this.busy = false;
+    this.authNeeded = false;
     this.adding = false;
     this.notice = null;
     this.lastPoll = 0;
@@ -79,7 +81,8 @@ export default class PrWatch extends View {
     }).catch(() => {});
     if (!this.viewer) {
       cx.spawn(async (cx) => {
-        try { this.viewer = await fetchViewer(); localStorage.setItem(VIEWER_KEY, this.viewer); cx.notify(); } catch { /* the "you" marker waits */ }
+        try { this.viewer = await fetchViewer(); this.authNeeded = false; localStorage.setItem(VIEWER_KEY, this.viewer); cx.notify(); }
+        catch (e) { if (authFailure(e)) this.needSignIn(cx); }
       });
     }
     cx.timer.every(TICK_MS, (cx) => this.tick(cx));
@@ -122,7 +125,8 @@ export default class PrWatch extends View {
     try {
       if (await this.track(ref)) { this.info = `Added ${ref.repo} #${ref.number} from ${label}`; this.notice = null; }
     } catch (e) {
-      this.notice = `Could not add ${ref.repo} #${ref.number} from ${label}: ${message(e)}`;
+      this.notice = authFailure(e) ? SIGN_IN : `Could not add ${ref.repo} #${ref.number} from ${label}: ${message(e)}`;
+      if (authFailure(e)) this.needSignIn(cx);
     }
     saveItems(this.items);
     cx.notify();
@@ -134,6 +138,7 @@ export default class PrWatch extends View {
     const snap = await fetchSnapshot(ref);
     if (this.items.some((i) => i.key === ref.key)) return false;
     this.items.push({ key: ref.key, ref, repo: ref.repo, number: ref.number, baseline: snap, latest: snap, notified: "gray", error: null });
+    this.authNeeded = false;
     return true;
   }
 
@@ -147,6 +152,14 @@ export default class PrWatch extends View {
       } catch (e) { this.autoNote = message(e); }
       cx.notify();
     });
+  }
+
+  // Sign-in is needed: say so in the panel, and once as a toast (not again until a gh call works).
+  needSignIn(cx) {
+    if (this.authNeeded) return;
+    this.authNeeded = true;
+    notify({ title: "PR Watcher", body: "Sign in to GitHub to use PR Watcher: run `gh auth login` in a terminal.", level: "warning" });
+    cx.notify();
   }
 
   // The gear: opens or closes the auto-add section. Opening it re-reads each agent's status.
@@ -217,12 +230,15 @@ export default class PrWatch extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       await this.configReady;
+      let signIn = false;
       for (const key of this.items.map((i) => i.key)) {
         const item = this.items.find((i) => i.key === key);
         if (!item) continue;
         try { this.apply(item, await fetchSnapshot(item.ref)); }
-        catch (e) { item.error = message(e); }
+        catch (e) { item.error = message(e); if (authFailure(e)) signIn = true; }
       }
+      if (signIn) this.needSignIn(cx);
+      else if (this.items.length) this.authNeeded = false;
       this.busy = false;
       saveItems(this.items);
       cx.notify();
@@ -253,7 +269,10 @@ export default class PrWatch extends View {
     cx.spawn(async (cx) => {
       try {
         if (await this.track(ref)) this.field.set_value("");
-      } catch (e) { this.notice = message(e); }
+      } catch (e) {
+        this.notice = authFailure(e) ? SIGN_IN : message(e);
+        if (authFailure(e)) this.needSignIn(cx);
+      }
       this.adding = false;
       saveItems(this.items);
       cx.notify();
@@ -296,11 +315,12 @@ export default class PrWatch extends View {
       .child(h_flex().flex_none().px(12).py(8).child(h_flex().flex_1().min_w(0).h(28).px(8).items_center().rounded(6).border_1().border_color(t.border)
         .child(Input.new(this.field).h_full().flex_1().min_w(0).text_size(12).text_color(t.foreground))))
       .when(this.autoOpen, (el) => el.child(autoSection(this, t)))
+      .when(this.authNeeded, (el) => el.child(note(t, SIGN_IN, t.ansi3)))
       .when(Boolean(this.adding), (el) => el.child(note(t, "Adding…")))
       .when(Boolean(this.info), (el) => el.child(note(t, this.info)))
       .when(Boolean(this.notice), (el) => el.child(note(t, this.notice, t.ansi1)))
       .when(Boolean(this.configNote), (el) => el.child(note(t, this.configNote, t.ansi3)))
-      .when(failing.length > 0, (el) => el.child(note(t, `Could not refresh ${failing.length}: ${failing[0].error}`, t.ansi3)))
+      .when(failing.length > 0 && !this.authNeeded, (el) => el.child(note(t, `Could not refresh ${failing.length}: ${failing[0].error}`, t.ansi3)))
       .child(rows.length === 0
         ? div().flex_1().min_h(0).p(14).text_size(12).text_color(t.dim).child("No pull requests yet. Paste a URL above.")
         : div().flex_1().min_h(0).overflow_y_scrollbar().px(6).py(4).children(rows.map((r) => r.type === "heading" ? heading(t, r) : row(this, t, r.item))));

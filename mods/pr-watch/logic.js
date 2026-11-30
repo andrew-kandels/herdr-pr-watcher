@@ -276,3 +276,11 @@ export function parseQueueEntry(text) {
     return null;
   }
 }
+
+export const SIGN_IN = "Sign in to GitHub: run `gh auth login` in a terminal, then press ⟳.";
+
+// What a failed gh call means. gh exits with 4 when nobody is signed in (its stderr then says to run gh auth login).
+export function ghProblem(code, stderr = "") {
+  if (code === 4 || /gh auth login|GH_TOKEN/.test(stderr)) return { auth: true, message: SIGN_IN };
+  return { auth: false, message: String(stderr).trim() || `gh exited with code ${code}` };
+}

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -240,4 +240,13 @@ test("isShown and hostBlockId follow the hosting block through hidden nodes and 
   assert.equal(isShown(stacked, "pr-watch"), false);
   stacked.children[0].active = "mine";
   assert.equal(isShown(stacked, "pr-watch"), true);
+});
+
+test("ghProblem: exit code 4 or a sign-in hint means the person must sign in", () => {
+  const hint = "To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable";
+  assert.deepEqual(ghProblem(4, ""), { auth: true, message: SIGN_IN });
+  assert.deepEqual(ghProblem(1, hint), { auth: true, message: SIGN_IN });
+  assert.deepEqual(ghProblem(1, "Could not resolve to a Repository with the name 'a/b'."), { auth: false, message: "Could not resolve to a Repository with the name 'a/b'." });
+  assert.deepEqual(ghProblem(2, ""), { auth: false, message: "gh exited with code 2" });
+  assert.match(SIGN_IN, /gh auth login/);
 });
