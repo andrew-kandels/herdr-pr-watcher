@@ -156,7 +156,7 @@ export default class PrWatch extends View {
     const failing = this.items.filter((i) => i.error);
     return v_flex().id("pr-watch").size_full().min_h(0).overflow_hidden().rounded(10).border_1().border_color(t.border).bg(t.background).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("PR Watch"))
+        .child(div().font_semibold().child("PR Watcher"))
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(this.items.length ? `${this.items.length} tracked` : ""))
         .child(div().id("pr-watch-refresh").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
           .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
