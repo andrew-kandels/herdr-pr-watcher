@@ -18,10 +18,10 @@ Everything comes from the `gh` command, so there is no token to set up.
 4. Show and hide with `ctrl-shift-;`. Add this to `~/.config/herdr-app/keys.json`, using your layout's name (the file `mods/pr-watch/keys.json` has the same snippet for `main-prwatch`):
 
    ```json
-   "layout:main-prwatch": { "ctrl-shift-;": "layout.toggle:prwatch", "ctrl-shift-:": "layout.toggle:prwatch", "ctrl-shift-m": "layout.toggle:prwatch" }
+   "layout:main-prwatch": { "ctrl-shift-m": "layout.toggle:prwatch" }
    ```
 
-   Both `;` spellings are bound because on a US keyboard Shift turns `;` into `:`. `ctrl-shift-m` is a letter, so it shows whether shifted punctuation is the problem. The panel also has a palette entry, "Show or hide PR Watcher" (`ctrl-shift-p`), which works from any layout that has the panel.
+   The panel also has a palette entry, "Show or hide PR Watcher" (`ctrl-shift-p`), which works from any layout that has the panel. Shifted punctuation such as `ctrl-shift-;` did not fire on this machine, so the hotkey uses a letter.
 
    Herdr treats an edited `keys.json` as yours from then on, so new default shortcuts must be added by hand.
 5. Herdr reloads the mod on every save of its files.
