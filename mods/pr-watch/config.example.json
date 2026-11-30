@@ -1,0 +1,6 @@
+{
+  "_comment": "Optional. Every field is optional; these are the defaults. Times are seconds (15 at least).",
+  "pollSeconds": 300,
+  "ciPollSeconds": 60,
+  "notifications": true
+}

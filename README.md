@@ -1,0 +1,81 @@
+# PR Watch
+
+A Herdr desktop mod that follows GitHub pull requests. Paste a PR link, and it appears as a row in a sidebar with a colored dot. The dot means "something changed since you last looked": it turns red when a CI check fails, orange when someone comments or reviews, and green when CI has finished or the branch fell behind its base. Clicking a row opens the PR on GitHub and resets the dot to gray.
+
+Everything comes from the `gh` command, so there is no token to set up.
+
+## Install
+
+1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is only needed to run the tests.
+2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. Only `main.js`, `logic.js`, `github.js`, `mod.json` and `package.json` are needed at run time.
+3. Add a column for the panel to your layout. Herdr does not add it for you, so give the mod a block with a fixed id. In your layout file (`~/.config/herdr-app/layouts/<name>.json`), add a child to the root row:
+
+   ```json
+   { "id": "prwatch", "type": "block", "size": { "px": 340 }, "min": 240, "max": 600, "content": { "mod": "pr-watch" } }
+   ```
+
+   Herdr's own layouts are read-only, so use a copy: `herdr-app do layout.clone '{"name":"main","as":"main-prwatch"}'`, then add the block to the copy.
+4. Show and hide with `ctrl-shift-;`. Add this to `~/.config/herdr-app/keys.json`, using your layout's name (the file `mods/pr-watch/keys.json` has the same snippet for `main-prwatch`):
+
+   ```json
+   "layout:main-prwatch": { "ctrl-shift-;": "layout.toggle:prwatch" }
+   ```
+
+   Herdr treats an edited `keys.json` as yours from then on, so new default shortcuts must be added by hand.
+5. Herdr reloads the mod on every save of its files.
+
+## Use
+
+- Paste a pull request URL (`https://github.com/owner/repo/pull/123`) or `owner/repo#123` in the field and press Enter. Duplicates are ignored.
+- Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
+- Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
+- Click a row: opens it on GitHub, and the dot goes gray.
+- Click the checkbox on the right: stops tracking that pull request. Nothing changes on GitHub.
+- `⟳` in the header checks now.
+- The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
+
+## The dot
+
+The baseline is what you last looked at: the state when you added the pull request, or when you last clicked it. The dot compares the latest check with that baseline, highest priority first:
+
+| Dot | Means |
+| --- | --- |
+| Red | A CI check failed that was not failing in the baseline. Shows at once, even while other checks still run. |
+| Orange | New reviews, review threads, inline code comments, or conversation comments since the baseline, or a review that now approves or requests changes. |
+| Green | CI has finished with no failures (the baseline was not already finished on the same commit), or the branch is further behind its base. Partly finished CI stays gray. |
+| Gray | Nothing needs a look. |
+| Purple | Merged. Closed pull requests show a dim dot. Neither notifies. |
+
+When a dot changes into red, orange or green, Herdr shows a notification with the reason. A color is notified once: going back to gray (a click) lets the next change notify again.
+
+## Configuration
+
+Optional `~/.config/herdr-app/mods/pr-watch/config.json`. Every field is optional, and `config.example.json` shows the defaults:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `pollSeconds` | `300` | Check interval while the panel is visible. At least 15. |
+| `ciPollSeconds` | `60` | Check interval while a tracked pull request has CI running. At least 15. |
+| `notifications` | `true` | Show Herdr notifications for dot changes. |
+
+A bad value falls back to its default and the panel shows one line saying what was wrong.
+
+## Limits
+
+- Review and comment counts come from the first 100 review threads, and CI checks come from the first 100 checks on the latest commit. A pull request with more than that will not count the rest.
+- Branch freshness comes from GitHub's compare call. If that call fails, the branch is shown as not behind.
+- Clicking a row opens the pull request in your browser, and the checkbox stops tracking. Neither changes anything on GitHub.
+
+## Development
+
+```sh
+cd mods/pr-watch
+node --test
+herdr-app check .
+```
+
+The tests cover the pure logic in `logic.js`: references, CI summaries, the dot, notifications, sorting, config and the layout check. `github.js` and `main.js` need `gh` and a running Herdr. The fixture in `tests/fixtures/pr.json` is a GraphQL pull request node, so the parsing can be tested without GitHub.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,237 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import {
+  parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId,
+} from "../logic.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const fixture = JSON.parse(readFileSync(join(here, "fixtures", "pr.json"), "utf8"));
+
+const NOW = Date.parse("2026-11-30T12:00:00Z");
+
+// A snapshot with sensible defaults; each test overrides what it changes.
+const snap = (over = {}) => ({
+  number: 1, title: "t", url: "u", state: "OPEN", isDraft: false, reviewDecision: null, author: "a",
+  base: "main", headOid: "h1", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-29T00:00:00Z",
+  reviews: 0, threads: 0, inline: 0, comments: 0, failed: [], pending: 0, ci: "passed", behind: 0,
+  ...over,
+});
+
+const check = (name, status, conclusion, startedAt = "2026-11-29T10:00:00Z") =>
+  ({ __typename: "CheckRun", name, status, conclusion, startedAt });
+
+test("parsePrRef reads URLs and owner/repo#number", () => {
+  assert.deepEqual(parsePrRef("https://github.com/Acme/Widgets/pull/42"), { repo: "Acme/Widgets", number: 42, key: "acme/widgets#42" });
+  assert.equal(parsePrRef("https://github.com/acme/widgets/pull/42/files?x=1#diff").number, 42);
+  assert.equal(parsePrRef("github.com/acme/widgets/pull/7/").number, 7);
+  assert.equal(parsePrRef("  acme/widgets#9  ").key, "acme/widgets#9");
+  assert.equal(parsePrRef("https://github.com/acme/widgets/issues/42"), null);
+  assert.equal(parsePrRef("https://example.com/acme/widgets/pull/42"), null);
+  assert.equal(parsePrRef("acme/widgets#0"), null);
+  assert.equal(parsePrRef("just words"), null);
+  assert.equal(parsePrRef(""), null);
+});
+
+test("prUrl rebuilds the GitHub page of a reference", () => {
+  assert.equal(prUrl({ repo: "acme/widgets", number: 42 }), "https://github.com/acme/widgets/pull/42");
+});
+
+test("ciSummary: failure supersedes running, a re-run replaces the earlier attempt", () => {
+  assert.deepEqual(ciSummary([check("test", "COMPLETED", "SUCCESS")]), { failed: [], pending: 0, ci: "passed" });
+  assert.equal(ciSummary([check("test", "COMPLETED", "SUCCESS"), check("lint", "IN_PROGRESS", null)]).ci, "running");
+  const mixed = ciSummary([check("lint", "IN_PROGRESS", null), check("build", "COMPLETED", "FAILURE")]);
+  assert.equal(mixed.ci, "failing");
+  assert.deepEqual(mixed.failed, ["build"]);
+  assert.equal(mixed.pending, 1);
+  const rerun = ciSummary([check("build", "COMPLETED", "FAILURE", "2026-11-29T10:00:00Z"), check("build", "COMPLETED", "SUCCESS", "2026-11-29T11:00:00Z")]);
+  assert.equal(rerun.ci, "passed");
+  assert.deepEqual(rerun.failed, []);
+  assert.equal(ciSummary([]).ci, "none");
+  assert.equal(ciSummary(null).ci, "none");
+});
+
+test("ciSummary reads commit status contexts as well as check runs", () => {
+  assert.equal(ciSummary([{ __typename: "StatusContext", context: "ci/legacy", state: "SUCCESS" }]).ci, "passed");
+  assert.equal(ciSummary([{ __typename: "StatusContext", context: "ci/legacy", state: "PENDING" }]).ci, "running");
+  assert.deepEqual(ciSummary([{ __typename: "StatusContext", context: "ci/legacy", state: "ERROR" }]).failed, ["ci/legacy"]);
+  assert.equal(ciSummary([check("skipped", "COMPLETED", "SKIPPED")]).ci, "passed");
+  assert.equal(ciSummary([check("timeout", "COMPLETED", "TIMED_OUT")]).ci, "failing");
+});
+
+test("buildSnapshot turns the GraphQL node into the fields the dot reads", () => {
+  const s = buildSnapshot(graphqlPr({ data: { repository: { pullRequest: fixture } } }, { repo: "acme/widgets", number: 42 }), 2);
+  assert.equal(s.author, "jonas");
+  assert.equal(s.base, "main");
+  assert.equal(s.headOid, "abc123");
+  assert.equal(s.reviews, 1);
+  assert.equal(s.threads, 1);
+  assert.equal(s.inline, 3);
+  assert.equal(s.comments, 2);
+  assert.deepEqual(s.failed, []);
+  assert.equal(s.pending, 2);
+  assert.equal(s.ci, "running");
+  assert.equal(s.behind, 2);
+});
+
+test("buildSnapshot tolerates a missing author, rollup and behind count", () => {
+  const s = buildSnapshot({ number: 5, state: "OPEN", author: null, commits: { nodes: [{ commit: { statusCheckRollup: null } }] } }, undefined);
+  assert.equal(s.author, "ghost");
+  assert.equal(s.ci, "none");
+  assert.equal(s.behind, null);
+  assert.equal(s.reviews, 0);
+});
+
+test("graphqlPr reports GraphQL errors and missing pull requests", () => {
+  assert.throws(() => graphqlPr({ errors: [{ message: "Could not resolve" }] }, { repo: "a/b", number: 1 }), /Could not resolve/);
+  assert.throws(() => graphqlPr({ data: { repository: null } }, { repo: "a/b", number: 1 }), /a\/b #1 not found/);
+});
+
+test("statusLabel names the state of a pull request", () => {
+  assert.equal(statusLabel(snap({ state: "MERGED" })), "Merged");
+  assert.equal(statusLabel(snap({ state: "CLOSED" })), "Closed");
+  assert.equal(statusLabel(snap({ isDraft: true, reviewDecision: "APPROVED" })), "Draft");
+  assert.equal(statusLabel(snap({ reviewDecision: "CHANGES_REQUESTED" })), "Changes requested");
+  assert.equal(statusLabel(snap({ reviewDecision: "APPROVED" })), "Approved");
+  assert.equal(statusLabel(snap({ reviewDecision: "REVIEW_REQUIRED" })), "In review");
+});
+
+// The dot table: baseline (what was seen) against the latest snapshot.
+test("dotFor follows the rules, from the baseline", () => {
+  const base = snap();
+  const cases = [
+    ["nothing changed", base, snap(), "gray"],
+    ["no baseline yet", null, snap(), "gray"],
+    ["new failing check while others still run", snap({ ci: "running", pending: 2 }), snap({ ci: "failing", failed: ["build"], pending: 1 }), "red"],
+    ["failure already seen in the baseline", snap({ ci: "failing", failed: ["build"] }), snap({ ci: "failing", failed: ["build"] }), "gray"],
+    ["CI partly finished, no failure", snap({ ci: "running", pending: 3 }), snap({ ci: "running", pending: 1 }), "gray"],
+    ["CI all finished and green", snap({ ci: "running", pending: 1 }), snap({ ci: "passed" }), "green"],
+    ["green already seen on the same commit", snap({ ci: "passed" }), snap({ ci: "passed" }), "gray"],
+    ["green on a new commit", snap({ ci: "passed", headOid: "h1" }), snap({ ci: "passed", headOid: "h2" }), "green"],
+    ["a new conversation comment", base, snap({ comments: 1 }), "orange"],
+    ["a new review", base, snap({ reviews: 1 }), "orange"],
+    ["a new inline code comment", base, snap({ inline: 1 }), "orange"],
+    ["a new review thread", base, snap({ threads: 1 }), "orange"],
+    ["review decision now approves", base, snap({ reviewDecision: "APPROVED" }), "orange"],
+    ["review decision now asks for changes", base, snap({ reviewDecision: "CHANGES_REQUESTED" }), "orange"],
+    ["review decision back to review required", snap({ reviewDecision: "APPROVED" }), snap({ reviewDecision: "REVIEW_REQUIRED" }), "gray"],
+    ["failure beats orange and green", base, snap({ failed: ["build"], ci: "failing", comments: 4 }), "red"],
+    ["orange beats green", base, snap({ comments: 1, ci: "passed" }), "orange"],
+    ["branch fell further behind main", snap({ behind: 1 }), snap({ behind: 4 }), "green"],
+    ["branch still behind by the same count", snap({ behind: 4 }), snap({ behind: 4 }), "gray"],
+    ["fixed failure, CI now finished", snap({ ci: "failing", failed: ["build"] }), snap({ ci: "passed" }), "green"],
+    ["merged keeps its own color", base, snap({ state: "MERGED", comments: 9 }), "merged"],
+    ["closed keeps its own color", base, snap({ state: "CLOSED", failed: ["x"], ci: "failing" }), "closed"],
+  ];
+  for (const [name, baseline, latest, want] of cases) assert.equal(dotFor(baseline, latest), want, name);
+});
+
+test("after a click the baseline is the latest, so the dot goes gray", () => {
+  const latest = snap({ comments: 3, failed: ["build"], ci: "failing" });
+  assert.equal(dotFor(latest, latest), "gray");
+});
+
+test("notifyStep fires once per change into a color, and not from gray or merged", () => {
+  assert.deepEqual(notifyStep("gray", "red"), { notify: true, next: "red" });
+  assert.deepEqual(notifyStep("red", "red"), { notify: false, next: "red" });
+  assert.deepEqual(notifyStep("red", "orange"), { notify: true, next: "orange" });
+  assert.deepEqual(notifyStep("red", "gray"), { notify: false, next: "gray" });
+  assert.deepEqual(notifyStep("gray", "gray"), { notify: false, next: "gray" });
+  assert.deepEqual(notifyStep("gray", "merged"), { notify: false, next: "merged" });
+  // Going back to gray (a click) lets the next change notify again.
+  assert.equal(notifyStep(notifyStep("green", "gray").next, "green").notify, true);
+});
+
+test("reasonFor says why the dot changed", () => {
+  const baseline = snap({ failed: ["lint"], ci: "failing" });
+  assert.equal(reasonFor("red", baseline, snap({ failed: ["lint", "build"], ci: "failing" })), "CI failed: build");
+  assert.equal(reasonFor("orange", baseline, snap()), "New review or comment");
+  assert.equal(reasonFor("green", snap(), snap({ behind: 3, base: "main" })), "Branch is behind main");
+  assert.equal(reasonFor("green", snap(), snap({ ci: "passed" })), "CI finished");
+});
+
+test("ago gives short relative ages", () => {
+  assert.equal(ago("2026-11-30T11:59:45Z", NOW), "now");
+  assert.equal(ago("2026-11-30T11:55:00Z", NOW), "5m");
+  assert.equal(ago("2026-11-30T09:00:00Z", NOW), "3h");
+  assert.equal(ago("2026-11-26T12:00:00Z", NOW), "4d");
+  assert.equal(ago("2026-11-16T12:00:00Z", NOW), "2w");
+  assert.equal(ago("2026-08-30T12:00:00Z", NOW), "3mo");
+  assert.equal(ago("2024-11-30T12:00:00Z", NOW), "2y");
+  assert.equal(ago("not a date", NOW), "");
+});
+
+test("groupRows: a heading per repository, then author, then newest activity", () => {
+  const item = (repo, number, author, updatedAt) => ({ repo, number, latest: { author, updatedAt } });
+  const rows = groupRows([
+    item("acme/widgets", 1, "zed", "2026-11-29T00:00:00Z"),
+    item("acme/api", 9, "Bea", "2026-11-28T00:00:00Z"),
+    item("acme/widgets", 2, "ann", "2026-11-27T00:00:00Z"),
+    item("acme/widgets", 3, "Ann", "2026-11-29T00:00:00Z"),
+    item("acme/api", 8, "bea", "2026-11-29T00:00:00Z"),
+  ]);
+  const shape = rows.map((r) => r.type === "heading" ? `${r.repo}:${r.count}` : `${r.item.repo}#${r.item.number}`);
+  assert.deepEqual(shape, [
+    "acme/api:2", "acme/api#8", "acme/api#9",
+    "acme/widgets:3", "acme/widgets#3", "acme/widgets#2", "acme/widgets#1",
+  ]);
+  assert.deepEqual(groupRows([]), []);
+});
+
+test("parseConfig: defaults, valid values, and one line per problem", () => {
+  assert.deepEqual(parseConfig(null), { config: { pollMs: 300000, ciPollMs: 60000, notifications: true }, problems: [] });
+  assert.deepEqual(parseConfig("  ").problems, []);
+  const good = parseConfig(JSON.stringify({ pollSeconds: 120, ciPollSeconds: 30, notifications: false, _note: "x" }));
+  assert.deepEqual(good.config, { pollMs: 120000, ciPollMs: 30000, notifications: false });
+  assert.deepEqual(good.problems, []);
+  const bad = parseConfig(JSON.stringify({ pollSeconds: 5, ciPollSeconds: "soon", notifications: "yes", colour: 1 }));
+  assert.deepEqual(bad.config, { pollMs: 300000, ciPollMs: 60000, notifications: true });
+  assert.equal(bad.problems.length, 4);
+  assert.deepEqual(parseConfig("{ nope").problems, ["not valid JSON"]);
+  assert.deepEqual(parseConfig("[1]").problems, ["expected an object"]);
+});
+
+test("pollDue uses the CI clock while a check runs, else the poll clock", () => {
+  const base = { now: 100000, last: 50000, pollMs: 300000, ciMs: 60000 };
+  assert.equal(pollDue({ ...base, ciRunning: false }), false);
+  assert.equal(pollDue({ ...base, ciRunning: true }), false);
+  assert.equal(pollDue({ ...base, now: 200000, last: 0, ciRunning: true }), true);
+  assert.equal(pollDue({ ...base, now: 200000, last: 150000, ciRunning: true }), false);
+  assert.equal(pollDue({ ...base, now: 400000, last: 100000, ciRunning: false }), true);
+});
+
+const tree = {
+  id: "root", type: "row", children: [
+    { id: "work", type: "block", content: { mod: "tabs" } },
+    { id: "side", type: "column", children: [
+      { id: "prw-block", type: "block", content: { mod: "pr-watch" } },
+    ] },
+  ],
+};
+
+test("isShown and hostBlockId follow the hosting block through hidden nodes and stacks", () => {
+  assert.equal(isShown(tree, "pr-watch"), true);
+  assert.equal(hostBlockId(tree, "pr-watch"), "prw-block");
+  assert.equal(hostBlockId(tree, "missing"), null);
+  assert.equal(isShown(tree, "missing"), true);
+  const hiddenBlock = structuredClone(tree);
+  hiddenBlock.children[1].children[0].hidden = true;
+  assert.equal(isShown(hiddenBlock, "pr-watch"), false);
+  const hiddenColumn = structuredClone(tree);
+  hiddenColumn.children[1].hidden = true;
+  assert.equal(isShown(hiddenColumn, "pr-watch"), false);
+  const stacked = {
+    id: "root", type: "row", children: [
+      { id: "stack", type: "stack", active: "other", children: [
+        { id: "other", type: "block", content: { mod: "files" } },
+        { id: "mine", type: "block", content: { mod: "pr-watch" } },
+      ] },
+    ],
+  };
+  assert.equal(isShown(stacked, "pr-watch"), false);
+  stacked.children[0].active = "mine";
+  assert.equal(isShown(stacked, "pr-watch"), true);
+});
