@@ -1,8 +1,8 @@
-# PR Watch
+# PR Watcher
 
-A Herdr desktop mod that follows GitHub pull requests. Paste a PR link, and it appears as a row in a sidebar with a colored dot. The dot means "something changed since you last looked": it turns red when a CI check fails, orange when someone comments or reviews, and green when CI has finished or the branch fell behind its base. Clicking a row opens the PR on GitHub and resets the dot to gray.
+A Herdr desktop mod that snapshots GitHub pull requests and alerts you when there's activity. It only tracks PRs you add; but can optionally auto-add PRs created by your agents.
 
-Everything comes from the `gh` command, so there is no token to set up. Optionally, PR Watch can also add pull requests that your coding agents open (see [Auto-add from agents](#auto-add-from-agents)).
+Everything comes from the `gh` command, so there is no token to set up. Auto-add is optional (see [Auto-add from agents](#auto-add-from-agents)).
 
 ## Install
 
@@ -66,10 +66,10 @@ A bad value falls back to its default, and the panel shows one line saying what 
 
 ## Auto-add from agents
 
-When an agent opens a pull request with `gh pr create`, PR Watch can add it for you. The section is behind the ⚙ gear in the panel's header. The gear turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section is closed by default, and it remembers whether you left it open. It has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
+When an agent opens a pull request with `gh pr create`, PR Watcher can add it for you. The section is behind the ⚙ gear in the panel's header. The gear turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section is closed by default, and it remembers whether you left it open. It has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
 
 - **Enable** writes one hook entry into the agent's own config and backs the file up first. Claude Code gets a `PostToolUse` entry for `Bash` in `~/.claude/settings.json`. Codex gets the same in `~/.codex/hooks.json`, next to Herdr's own entry. OpenCode gets a plugin file, `~/.config/opencode/plugins/pr-watch-capture.js`.
-- **Disable** removes only the entries and the plugin file that PR Watch added. Backups are named `*.bak-prwatch-*` next to each file.
+- **Disable** removes only the entries and the plugin file that PR Watcher added. Backups are named `*.bak-prwatch-*` next to each file.
 - The hook only reads a successful `gh pr create` and its URL. It writes that URL to a queue under `~/.config/herdr-app/data/pr-watch/queue/`, and the panel adds the pull request once. It never scans or polls for other pull requests, and a create that reports an existing pull request is ignored.
 - **Codex** asks you to approve a new hook once in `/hooks`, and again if the hook changes. The panel shows a reminder while the section is open.
 - **OpenCode** needs v2, because the plugin uses the v2 tool hook. OpenCode loads plugins when its server starts, so restart it after enabling.

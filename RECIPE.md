@@ -1,8 +1,8 @@
-# PR Watch
+# PR Watcher
 
 A sidebar that follows the GitHub pull requests you care about. You paste a PR link, and it becomes a row with a dot: gray until something needs a look, then red, orange or green. Clicking the row opens it on GitHub and clears the dot.
 
-**What you see:** a 340 px column on the right of the window. A header ("PR Watch", the number tracked, `⟳`), a field that says "Paste a pull request URL", and below it the list. Rows are grouped under a heading per repository (`owner/repo`, with a count). Within a repository they are sorted by author, then by the newest activity. Each row has a colored dot, the title on one line, and a dim line with `#number`, `@author` (or `@you · you` for your own), the age, the status chip and, when the dot is colored, `last activity <age>`. On the far right is a checkbox, filled, that stops tracking the PR. Config problems and failed refreshes show as amber lines under the field. Notifications appear as toasts.
+**What you see:** a 340 px column on the right of the window. A header ("PR Watcher", the number tracked, `⟳`), a field that says "Paste a pull request URL", and below it the list. Rows are grouped under a heading per repository (`owner/repo`, with a count). Within a repository they are sorted by author, then by the newest activity. Each row has a colored dot, the title on one line, and a dim line with `#number`, `@author` (or `@you · you` for your own), the age, the status chip and, when the dot is colored, `last activity <age>`. On the far right is a checkbox, filled, that stops tracking the PR. Config problems and failed refreshes show as amber lines under the field. Notifications appear as toasts.
 
 **How it behaves:** paste a URL (or `owner/repo#123`) and press Enter. The PR is read with `gh` and added with a gray dot, and the field clears. Duplicates and non-PR text get a red line. Clicking a row opens the PR in the browser and makes its current state the baseline, so the dot goes gray. The checkbox removes the row without touching GitHub. `⟳` checks now.
 
