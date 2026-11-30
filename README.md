@@ -62,7 +62,7 @@ A bad value falls back to its default and the panel shows one line saying what w
 
 ## Auto-add from agents
 
-When an agent opens a pull request with `gh pr create`, PR Watch can add it for you. The panel has an **Auto-add from agents** section with one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
+When an agent opens a pull request with `gh pr create`, PR Watch can add it for you. The section is behind the ⚙ gear in the panel's header, and the gear turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
 
 - **Enable** writes one hook entry into the agent's own config and backs the file up first. Claude Code gets a `PostToolUse` entry for `Bash` in `~/.claude/settings.json`. Codex gets the same in `~/.codex/hooks.json`, next to Herdr's own entry. OpenCode gets a plugin file, `~/.config/opencode/plugins/pr-watch-capture.js`.
 - **Disable** removes only the entries and the plugin file that PR Watch added. Backups are named `*.bak-prwatch-*` next to each file.

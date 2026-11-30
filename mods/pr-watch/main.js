@@ -38,6 +38,8 @@ function saveItems(items) {
   try { localStorage.setItem(ITEMS_KEY, JSON.stringify(items)); } catch { /* not kept */ }
 }
 const storedViewer = () => { try { return localStorage.getItem(VIEWER_KEY); } catch { return null; } };
+const AUTO_OPEN_KEY = "pr-watch.autoOpen";
+const storedAutoOpen = () => { try { return localStorage.getItem(AUTO_OPEN_KEY) === "1"; } catch { return false; } };
 
 function dotColor(t, color) {
   if (color === "red") return t.ansi1;
@@ -64,6 +66,7 @@ export default class PrWatch extends View {
     this.blockId = null;
     this.info = null;
     this.autoStatus = {};
+    this.autoOpen = storedAutoOpen();
     this.autoBusy = null;
     this.autoNote = null;
     this.nodePath = null;
@@ -144,6 +147,14 @@ export default class PrWatch extends View {
       } catch (e) { this.autoNote = message(e); }
       cx.notify();
     });
+  }
+
+  // The gear: opens or closes the auto-add section. Opening it re-reads each agent's status.
+  toggleAutoSection(cx) {
+    this.autoOpen = !this.autoOpen;
+    try { localStorage.setItem(AUTO_OPEN_KEY, this.autoOpen ? "1" : "0"); } catch { /* not kept */ }
+    if (this.autoOpen) this.refreshAuto(cx);
+    cx.notify();
   }
 
   // Enable or Disable for one agent. Enabling reads Node's path once (the hooks run it by that path).
@@ -263,6 +274,11 @@ export default class PrWatch extends View {
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("PR Watcher"))
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(this.items.length ? `${this.items.length} tracked` : ""))
+        .child(div().id("pr-watch-auto-gear").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
+          .text_color(Object.values(this.autoStatus ?? {}).includes("on") ? t.accent : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip(this.autoOpen ? "Hide agent auto-add" : "Agent auto-add")
+          .on_click((_e, cx) => this.toggleAutoSection(cx))
+          .child("⚙"))
         .child(div().id("pr-watch-refresh").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
           .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .tooltip(this.busy ? "Refreshing…" : "Refresh now")
@@ -270,7 +286,7 @@ export default class PrWatch extends View {
           .child("⟳")))
       .child(h_flex().flex_none().px(12).py(8).child(h_flex().flex_1().min_w(0).h(28).px(8).items_center().rounded(6).border_1().border_color(t.border)
         .child(Input.new(this.field).h_full().flex_1().min_w(0).text_size(12).text_color(t.foreground))))
-      .child(autoSection(this, t))
+      .when(this.autoOpen, (el) => el.child(autoSection(this, t)))
       .when(Boolean(this.adding), (el) => el.child(note(t, "Adding…")))
       .when(Boolean(this.info), (el) => el.child(note(t, this.info)))
       .when(Boolean(this.notice), (el) => el.child(note(t, this.notice, t.ansi1)))
