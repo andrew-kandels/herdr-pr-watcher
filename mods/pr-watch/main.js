@@ -200,6 +200,15 @@ export default class PrWatch extends View {
     return pollDue({ now: Date.now(), last: this.lastPoll, pollMs: this.config.pollMs, ciMs: this.config.ciPollMs, ciRunning });
   }
 
+  // The refresh button: checks every tracked PR now, or says why there is nothing to check.
+  reload(cx) {
+    if (this.items.length === 0) {
+      notify({ title: "PR Watcher", body: "No pull requests to refresh yet. Paste a pull request URL first.", level: "info" });
+      return;
+    }
+    this.poll(cx);
+  }
+
   // One poll at a time, pull requests one after another. A failed read keeps the last good snapshot.
   poll(cx) {
     if (this.busy) return;
@@ -282,7 +291,7 @@ export default class PrWatch extends View {
         .child(div().id("pr-watch-refresh").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
           .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .tooltip(this.busy ? "Refreshing…" : "Refresh now")
-          .on_click((_e, cx) => this.poll(cx))
+          .on_click((_e, cx) => this.reload(cx))
           .child(svg("mods/pr-watch/icons/refresh.svg").size(16).flex_none())))
       .child(h_flex().flex_none().px(12).py(8).child(h_flex().flex_1().min_w(0).h(28).px(8).items_center().rounded(6).border_1().border_color(t.border)
         .child(Input.new(this.field).h_full().flex_1().min_w(0).text_size(12).text_color(t.foreground))))
