@@ -1,1 +1,8 @@
-{ "place": "right", "size": 340, "title": "PR Watcher" }
+{
+  "place": "right",
+  "size": 340,
+  "title": "PR Watcher",
+  "palette": [
+    { "title": "Show or hide PR Watcher", "command": "layout.toggle", "args": { "id": "prwatch" }, "words": "pr watcher watch panel sidebar" }
+  ]
+}

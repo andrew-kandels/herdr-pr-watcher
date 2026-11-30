@@ -1,6 +1,7 @@
 {
   "layout:main-prwatch": {
     "ctrl-shift-;": "layout.toggle:prwatch",
-    "ctrl-shift-:": "layout.toggle:prwatch"
+    "ctrl-shift-:": "layout.toggle:prwatch",
+    "ctrl-shift-m": "layout.toggle:prwatch"
   }
 }
