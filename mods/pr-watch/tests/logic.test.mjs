@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -143,6 +143,10 @@ test("notifyStep fires once per change into a color, and not from gray or merged
   assert.deepEqual(notifyStep("gray", "merged"), { notify: false, next: "merged" });
   // Going back to gray (a click) lets the next change notify again.
   assert.equal(notifyStep(notifyStep("green", "gray").next, "green").notify, true);
+});
+
+test("notificationTitle names the pull request and the reason", () => {
+  assert.equal(notificationTitle("acme/web-app", 812, "New review or comment"), "Activity on pull request acme/web-app:812: New review or comment");
 });
 
 test("reasonFor says why the dot changed", () => {

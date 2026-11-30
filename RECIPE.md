@@ -12,7 +12,7 @@ The dot compares the latest snapshot with the baseline, highest priority first:
 - Green: CI has finished with no failures (and the baseline was not already finished on that commit), or the branch is further behind its base. Partly finished CI stays gray.
 - Gray: nothing new. Purple: merged. A closed PR is dim. Neither notifies.
 
-A dot that changes into red, orange or green sends one notification, titled with the reason (for example "PR Watch: CI failed: build"). Going back to gray lets the next change notify again.
+A dot that changes into red, orange or green sends one notification, titled "Activity on pull request owner/repo:812: <reason>" (for example "Activity on pull request acme/web-app:812: New review or comment"). Going back to gray lets the next change notify again.
 
 Polling runs only while the panel is shown: once when it is shown, every 5 minutes while visible, and every minute while a tracked PR has a running check. Nothing is read while it is hidden. `ctrl-shift-;` shows and hides it.
 
