@@ -2,12 +2,12 @@
 
 A Herdr desktop mod that follows GitHub pull requests. Paste a PR link, and it appears as a row in a sidebar with a colored dot. The dot means "something changed since you last looked": it turns red when a CI check fails, orange when someone comments or reviews, and green when CI has finished or the branch fell behind its base. Clicking a row opens the PR on GitHub and resets the dot to gray.
 
-Everything comes from the `gh` command, so there is no token to set up.
+Everything comes from the `gh` command, so there is no token to set up. Optionally, PR Watch can also add pull requests that your coding agents open (see [Auto-add from agents](#auto-add-from-agents)).
 
 ## Install
 
-1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is only needed to run the tests.
-2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. The run-time files are `main.js`, `logic.js`, `github.js`, `agents.js`, `mod.json`, `package.json` the `capture/` folder (`record.mjs`, `queue.mjs`, `opencode-plugin.js`) and the `icons/` folder.
+1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is needed for the tests and for auto-add.
+2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. The run-time files are `main.js`, `logic.js`, `github.js`, `agents.js`, `mod.json`, `package.json`, the `capture/` folder (`record.mjs`, `queue.mjs`, `opencode-plugin.js`), and the `icons/` folder.
 3. Add a column for the panel to your layout. Herdr does not add it for you, so give the mod a block with a fixed id. In your layout file (`~/.config/herdr-app/layouts/<name>.json`), add a child to the root row:
 
    ```json
@@ -15,13 +15,13 @@ Everything comes from the `gh` command, so there is no token to set up.
    ```
 
    Herdr's own layouts are read-only, so use a copy: `herdr-app do layout.clone '{"name":"main","as":"main-prwatch"}'`, then add the block to the copy.
-4. Show and hide with `ctrl-shift-;`. Add this to `~/.config/herdr-app/keys.json`, using your layout's name (the file `mods/pr-watch/keys.json` has the same snippet for `main-prwatch`):
+4. Show and hide the panel with `ctrl-shift-m`. Add this to `~/.config/herdr-app/keys.json`, using your layout's name (`mods/pr-watch/keys.json` has the same snippet for `main-prwatch`):
 
    ```json
    "layout:main-prwatch": { "ctrl-shift-m": "layout.toggle:prwatch" }
    ```
 
-   The panel also has a palette entry, "Show or hide PR Watcher" (`ctrl-shift-p`), which works from any layout that has the panel. Shifted punctuation such as `ctrl-shift-;` did not fire on this machine, so the hotkey uses a letter.
+   The panel also has a palette entry, "Show or hide PR Watcher" (`ctrl-shift-p`). It works from any layout that has the panel. Shifted punctuation such as `ctrl-shift-;` did not fire on this machine, so the hotkey uses a letter.
 
    Herdr treats an edited `keys.json` as yours from then on, so new default shortcuts must be added by hand.
 5. Herdr reloads the mod on every save of its files.
@@ -31,9 +31,9 @@ Everything comes from the `gh` command, so there is no token to set up.
 - Paste a pull request URL (`https://github.com/owner/repo/pull/123`) or `owner/repo#123` in the field and press Enter. Duplicates are ignored.
 - Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
 - Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
-- Click a row: opens it on GitHub, and the dot goes gray.
+- Click a row: it opens on GitHub and the dot goes gray.
 - Click the checkbox on the right: stops tracking that pull request. Nothing changes on GitHub.
-- `⟳` in the header checks now.
+- The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
 - The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
 
 ## The dot
@@ -48,7 +48,7 @@ The baseline is what you last looked at: the state when you added the pull reque
 | Gray | Nothing needs a look. |
 | Purple | Merged. Closed pull requests show a dim dot. Neither notifies. |
 
-When a dot changes into red, orange or green, Herdr shows a notification with the reason. A color is notified once: going back to gray (a click) lets the next change notify again.
+When a dot changes into red, orange or green, Herdr shows a notification titled `PR Activity: <reason>`, for example `PR Activity: CI failed: build` or `PR Activity: New review or comment`. Its body is the repository, number and pull request title. A color is notified once: going back to gray (a click) lets the next change notify again.
 
 ## Configuration
 
@@ -60,17 +60,17 @@ Optional `~/.config/herdr-app/mods/pr-watch/config.json`. Every field is optiona
 | `ciPollSeconds` | `60` | Check interval while a tracked pull request has CI running. At least 15. |
 | `notifications` | `true` | Show Herdr notifications for dot changes. |
 
-A bad value falls back to its default and the panel shows one line saying what was wrong.
+A bad value falls back to its default, and the panel shows one line saying what was wrong.
 
 ## Auto-add from agents
 
-When an agent opens a pull request with `gh pr create`, PR Watch can add it for you. The section is behind the ⚙ gear in the panel's header, and the gear turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
+When an agent opens a pull request with `gh pr create`, PR Watch can add it for you. The section is behind the ⚙ gear in the panel's header. The gear turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section is closed by default, and it remembers whether you left it open. It has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
 
 - **Enable** writes one hook entry into the agent's own config and backs the file up first. Claude Code gets a `PostToolUse` entry for `Bash` in `~/.claude/settings.json`. Codex gets the same in `~/.codex/hooks.json`, next to Herdr's own entry. OpenCode gets a plugin file, `~/.config/opencode/plugins/pr-watch-capture.js`.
 - **Disable** removes only the entries and the plugin file that PR Watch added. Backups are named `*.bak-prwatch-*` next to each file.
-- The hook only reads a successful `gh pr create` and its URL. It writes that URL to a queue under `~/.config/herdr-app/data/pr-watch/queue/`, and the panel adds the pull request, once. It never scans or polls for other pull requests, and a create that reports an existing pull request is ignored.
-- **Codex** asks you to approve a new hook once in `/hooks`, and again if the hook changes. The panel reminds you.
-- **OpenCode** needs v2 (the plugin uses the v2 tool hook). OpenCode loads plugins when its server starts, so restart it after enabling.
+- The hook only reads a successful `gh pr create` and its URL. It writes that URL to a queue under `~/.config/herdr-app/data/pr-watch/queue/`, and the panel adds the pull request once. It never scans or polls for other pull requests, and a create that reports an existing pull request is ignored.
+- **Codex** asks you to approve a new hook once in `/hooks`, and again if the hook changes. The panel shows a reminder while the section is open.
+- **OpenCode** needs v2, because the plugin uses the v2 tool hook. OpenCode loads plugins when its server starts, so restart it after enabling.
 - Enable records the full path to Node.js, so if you change Node versions, turn auto-add off and on again.
 - A Herdr update can rewrite Herdr's own `hooks.json`. If the Codex row shows Off after an update, click Enable again.
 
@@ -79,6 +79,7 @@ When an agent opens a pull request with `gh pr create`, PR Watch can add it for 
 - Review and comment counts come from the first 100 review threads, and CI checks come from the first 100 checks on the latest commit. A pull request with more than that will not count the rest.
 - Branch freshness comes from GitHub's compare call. If that call fails, the branch is shown as not behind.
 - Clicking a row opens the pull request in your browser, and the checkbox stops tracking. Neither changes anything on GitHub.
+- Auto-add only sees `gh pr create` calls made through Claude Code, Codex or OpenCode with their hooks enabled. Pull requests created in other ways are not added.
 
 ## Development
 
@@ -88,7 +89,13 @@ node --test
 herdr-app check .
 ```
 
-The tests cover the pure logic in `logic.js`: references, CI summaries, the dot, notifications, sorting, config and the layout check. `github.js` and `main.js` need `gh` and a running Herdr. The fixture in `tests/fixtures/pr.json` is a GraphQL pull request node, so the parsing can be tested without GitHub.
+The tests (40 of them) cover:
+
+- `logic.js`: references, CI summaries, the dot, notifications, sorting, config, the layout check, and how a `gh pr create` result is read.
+- `agents.js`: merging and removing the hook entries, checked against temporary copies of each agent's config files.
+- `capture/record.mjs`: run end to end with a temporary Herdr home.
+
+`github.js` and `main.js` need `gh` and a running Herdr. The fixture in `tests/fixtures/pr.json` is a GraphQL pull request node, so the parsing can be tested without GitHub.
 
 ## License
 
