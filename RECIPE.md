@@ -19,7 +19,7 @@ Polling runs only while the panel is shown: once when it is shown, every 5 minut
 **Built from:**
 - Layout: a copy of `main` (`main-prwatch`) with a root child `{ "id": "prwatch", "type": "block", "size": { "px": 340 }, "min": 240, "max": 600, "content": { "mod": "pr-watch" } }`. `keys.json` section `layout:main-prwatch` binds `ctrl-shift-;` to `layout.toggle:prwatch`.
 - Mod `pr-watch` (`mod.json`: `place` right, `size` 340): `main.js` is the view, built from `View`, `div`, `v_flex`, `h_flex`, `InputState` and `Input`, with `theme()` colors. `logic.js` is pure: references, CI summaries, the dot, notifications, sorting, config and the layout check. `github.js` makes the `gh` calls.
-- Herdr functions: `exec("gh", …)` for one GraphQL pull request read (`gh api graphql`) and one compare (`gh api repos/…/compare/…`), plus `gh api user`. `layout()` for visibility and the block id. `notify({ title, body, level, action })` for notifications, with `action` `layout.show` on the block. `readTextFile` and `appHome()` for `config.json`. `cx.timer.every`, `cx.open_url`, `localStorage` for the tracked list, `checking()` to skip side effects under `herdr-app check`.
+- Herdr functions: `exec("gh", …)` for one GraphQL pull request read (`gh api graphql`) and one compare (`gh api repos/…/compare/…`), plus `gh api user`. `layout()` for visibility and the block id. `notify({ title, body, level, action })` for notifications, with `action` `layout.show` on the block. `readTextFile` and `appHome()` for `config.json`. `cx.timer.every`, `cx.open_url`, `localStorage` for the tracked list, `checking()` to skip side effects under `herdr-app check`. For auto-add: `watchFolder` on the queue folder (event-driven), `readTextFile` and `writeTextFile` for the agents' config files, `exec` for `node`, `test` and `rm`, and `home()`. Capture (`capture/record.mjs`, `capture/opencode-plugin.js`) runs outside Herdr, in each agent.
 - No other programs run.
 
 **Watch out:**
@@ -29,6 +29,9 @@ Polling runs only while the panel is shown: once when it is shown, every 5 minut
 - Review and comment counts read the first 100 review threads, and checks read the first 100 on the latest commit. Larger PRs can under-count.
 - The branch-behind count needs GitHub's compare call. When it fails, the branch counts as not behind.
 - Clicks and typing are not covered by the checks. Check that a row click opens the PR and resets the dot, and that the checkbox removes the row.
+- The mod runtime has no `structuredClone`. Copy with a JSON round trip.
+- `fs.readFile` and `fs.rm` from `fs/promises` never settled in the panel. Read with Herdr's `readTextFile` and delete with `exec("rm", …)`. `fs.readdir` and `fs.mkdir` work.
+- Auto-add (`capture/`, `agents.js`) writes the agents' own config files. Each write backs the file up first, and Disable removes only what Enable added. Codex needs a one-time `/hooks` approval that the mod cannot give.
 - Only the `gh` login's access to a repository matters. A PR in a repository you cannot read shows a readable error line, not a dot.
 
 **Done when:**

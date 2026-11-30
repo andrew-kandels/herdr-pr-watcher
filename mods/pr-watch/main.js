@@ -3,9 +3,11 @@
 // opens it on GitHub and clears the dot; the checkbox stops tracking it.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { theme, layout, notify, checking, readTextFile, appHome } from "herdr";
+import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome } from "herdr";
+import * as fs from "fs/promises";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody } from "./logic.js";
+import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry } from "./logic.js";
+import { AGENTS, agentStatus, enable, disable } from "./agents.js";
 
 const MOD = "pr-watch";
 const TICK_MS = 3000;            // a cheap look at visibility and the poll clock (no gh)
@@ -13,6 +15,19 @@ const ITEMS_KEY = "pr-watch.items";
 const VIEWER_KEY = "pr-watch.viewer";
 const ORANGE = "#f08a24";
 const MERGED = "#8957e5";
+const queueDir = () => `${appHome()}/data/${MOD}/queue`;
+const SOURCE_LABEL = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode" };
+
+// The agents' config files, through Herdr's file functions (the installer in agents.js writes through this).
+const agentsIO = {
+  dirExists: async (path) => (await exec("test", ["-d", path])).code === 0,
+  read: (path) => readTextFile(path),
+  write: (path, text, expected) => writeTextFile(path, text, expected),
+  remove: async (path) => {
+    const r = await exec("rm", ["-f", path]);
+    if (r.code !== 0) throw new Error((r.stderr || "").trim() || `could not remove ${path}`);
+  },
+};
 
 const message = (e) => String(e?.message || e);
 
@@ -47,6 +62,11 @@ export default class PrWatch extends View {
     this.lastPoll = 0;
     this.shown = false;
     this.blockId = null;
+    this.info = null;
+    this.autoStatus = {};
+    this.autoBusy = null;
+    this.autoNote = null;
+    this.nodePath = null;
     // `herdr-app check` loads the mod once: no gh, no files, no timers there.
     if (checking()) return;
     this.configReady = readTextFile(`${appHome()}/mods/${MOD}/config.json`).then((text) => {
@@ -61,6 +81,94 @@ export default class PrWatch extends View {
     }
     cx.timer.every(TICK_MS, (cx) => this.tick(cx));
     this.tick(cx);
+    this.refreshAuto(cx);
+    this.watchQueue(cx);
+  }
+
+  // Pull requests that an agent's hook queued (see capture/record.mjs). Event-driven: the folder is watched,
+  // not polled. The queue is read once first, for entries written while the panel was not running.
+  watchQueue(cx) {
+    cx.spawn(async (cx) => {
+      await fs.mkdir(queueDir(), { recursive: true }).catch(() => {});
+      for (;;) {
+        await this.drainQueue(cx);
+        try { await watchFolder(queueDir()); }
+        catch (e) { this.notice = `Agent auto-add stopped: ${message(e)}`; cx.notify(); return; }
+      }
+    });
+  }
+
+  async drainQueue(cx) {
+    let names;
+    try { names = (await fs.readdir(queueDir())).filter((n) => n.endsWith(".json") && !n.startsWith(".")).sort(); }
+    catch { return; }
+    for (const name of names) {
+      const path = `${queueDir()}/${name}`;
+      let text;
+      try { text = await readTextFile(path); } catch { continue; }
+      if (text == null) continue;
+      await exec("rm", ["-f", path]).catch(() => {});
+      const entry = parseQueueEntry(text);
+      if (!entry) { this.notice = `Ignored a queued entry that was not a pull request (${name})`; cx.notify(); continue; }
+      await this.trackFromAgent(entry, cx);
+    }
+  }
+
+  async trackFromAgent({ ref, source }, cx) {
+    const label = SOURCE_LABEL[source] ?? source;
+    try {
+      if (await this.track(ref)) { this.info = `Added ${ref.repo} #${ref.number} from ${label}`; this.notice = null; }
+    } catch (e) {
+      this.notice = `Could not add ${ref.repo} #${ref.number} from ${label}: ${message(e)}`;
+    }
+    saveItems(this.items);
+    cx.notify();
+  }
+
+  // Reads the snapshot and adds the pull request, unless it is already tracked. Resolves true when it was added.
+  async track(ref) {
+    if (this.items.some((i) => i.key === ref.key)) return false;
+    const snap = await fetchSnapshot(ref);
+    if (this.items.some((i) => i.key === ref.key)) return false;
+    this.items.push({ key: ref.key, ref, repo: ref.repo, number: ref.number, baseline: snap, latest: snap, notified: "gray", error: null });
+    return true;
+  }
+
+  // The status of each agent's auto-add, from its files (on start, on show, and after a change).
+  refreshAuto(cx) {
+    cx.spawn(async (cx) => {
+      const next = {};
+      try {
+        for (const agent of AGENTS) next[agent.id] = await agentStatus(agentsIO, agent, home());
+        this.autoStatus = next;
+      } catch (e) { this.autoNote = message(e); }
+      cx.notify();
+    });
+  }
+
+  // Enable or Disable for one agent. Enabling reads Node's path once (the hooks run it by that path).
+  toggleAuto(agent, cx) {
+    if (this.autoBusy) return;
+    this.autoBusy = agent.id; this.autoNote = null; cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const at = home();
+        if (this.autoStatus[agent.id] === "on") await disable(agentsIO, agent, { home: at });
+        else {
+          if (!this.nodePath) {
+            const r = await exec("node", ["-p", "process.execPath"]);
+            if (r.code !== 0) throw new Error("Node.js was not found, so the hooks cannot run");
+            this.nodePath = r.stdout.trim();
+          }
+          const plugin = agent.kind === "plugin" ? await readTextFile(`${appHome()}/mods/${MOD}/capture/opencode-plugin.js`) : null;
+          if (agent.kind === "plugin" && plugin == null) throw new Error("the capture files are missing from the mod folder");
+          await enable(agentsIO, agent, { home: at, node: this.nodePath, record: `${appHome()}/mods/${MOD}/capture/record.mjs`, plugin });
+        }
+      } catch (e) { this.autoNote = message(e); }
+      this.autoBusy = null;
+      this.refreshAuto(cx);
+      cx.notify();
+    });
   }
 
   // Polls only while the panel is on screen: once when it is shown (or first starts), then on the
@@ -72,6 +180,7 @@ export default class PrWatch extends View {
     const becameShown = shown && !this.shown;
     this.shown = shown;
     if (!shown) return;
+    if (becameShown) this.refreshAuto(cx);
     if (becameShown || this.due()) this.poll(cx);
   }
 
@@ -120,14 +229,10 @@ export default class PrWatch extends View {
     const ref = parsePrRef(this.field.value());
     if (!ref) { this.notice = "Not a pull request: paste https://github.com/owner/repo/pull/123 or owner/repo#123"; cx.notify(); return; }
     if (this.items.some((i) => i.key === ref.key)) { this.notice = `${ref.repo} #${ref.number} is already tracked`; cx.notify(); return; }
-    this.adding = true; this.notice = null; cx.notify();
+    this.adding = true; this.notice = null; this.info = null; cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const snap = await fetchSnapshot(ref);
-        if (!this.items.some((i) => i.key === ref.key)) {
-          this.items.push({ key: ref.key, ref, repo: ref.repo, number: ref.number, baseline: snap, latest: snap, notified: "gray", error: null });
-          this.field.set_value("");
-        }
+        if (await this.track(ref)) this.field.set_value("");
       } catch (e) { this.notice = message(e); }
       this.adding = false;
       saveItems(this.items);
@@ -165,7 +270,9 @@ export default class PrWatch extends View {
           .child("⟳")))
       .child(h_flex().flex_none().px(12).py(8).child(h_flex().flex_1().min_w(0).h(28).px(8).items_center().rounded(6).border_1().border_color(t.border)
         .child(Input.new(this.field).h_full().flex_1().min_w(0).text_size(12).text_color(t.foreground))))
+      .child(autoSection(this, t))
       .when(Boolean(this.adding), (el) => el.child(note(t, "Adding…")))
+      .when(Boolean(this.info), (el) => el.child(note(t, this.info)))
       .when(Boolean(this.notice), (el) => el.child(note(t, this.notice, t.ansi1)))
       .when(Boolean(this.configNote), (el) => el.child(note(t, this.configNote, t.ansi3)))
       .when(failing.length > 0, (el) => el.child(note(t, `Could not refresh ${failing.length}: ${failing[0].error}`, t.ansi3)))
@@ -177,6 +284,29 @@ export default class PrWatch extends View {
 
 function note(t, text, color) {
   return div().flex_none().px(14).pb(6).text_size(11.5).text_color(color ?? t.dim).child(text);
+}
+
+// "Auto-add from agents": one row per agent, with Enable or Disable. Status is read from the agent's files.
+function autoSection(p, t) {
+  return v_flex().flex_none().px(14).pb(8).gap(4)
+    .child(div().text_size(11).font_semibold().text_color(t.dim).child("AUTO-ADD FROM AGENTS"))
+    .children(AGENTS.map((agent) => autoRow(p, t, agent)))
+    .when(p.autoStatus?.codex === "on", (el) => el.child(div().text_size(11).text_color(t.dim).child("Codex: approve the new hook once in /hooks.")))
+    .when(Boolean(p.autoNote), (el) => el.child(div().text_size(11.5).text_color(t.ansi1).child(p.autoNote)));
+}
+
+function autoRow(p, t, agent) {
+  const status = p.autoStatus?.[agent.id];
+  const busy = p.autoBusy === agent.id;
+  const label = busy ? "Working…" : status === "on" ? "On" : status === "missing" ? "Not installed" : status === "off" ? "Off" : "Checking…";
+  const action = status === "on" ? "Disable" : "Enable";
+  return h_flex().h(24).gap(8).items_center()
+    .child(div().w(92).flex_none().text_size(12).child(agent.label))
+    .child(div().flex_1().min_w(0).text_size(11.5).text_color(status === "on" ? t.ansi2 : t.dim).child(label))
+    .when(status === "on" || status === "off", (el) => el.child(div().id(`pr-watch-auto-${agent.id}`).h(22).px(8).flex().items_center().rounded(6).border_1().border_color(t.border)
+      .text_size(11.5).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => { if (!p.autoBusy) p.toggleAuto(agent, cx); })
+      .child(action)));
 }
 
 function heading(t, r) {

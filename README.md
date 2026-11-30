@@ -7,7 +7,7 @@ Everything comes from the `gh` command, so there is no token to set up.
 ## Install
 
 1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is only needed to run the tests.
-2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. Only `main.js`, `logic.js`, `github.js`, `mod.json` and `package.json` are needed at run time.
+2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. The run-time files are `main.js`, `logic.js`, `github.js`, `agents.js`, `mod.json`, `package.json` and the `capture/` folder (`record.mjs`, `queue.mjs`, `opencode-plugin.js`).
 3. Add a column for the panel to your layout. Herdr does not add it for you, so give the mod a block with a fixed id. In your layout file (`~/.config/herdr-app/layouts/<name>.json`), add a child to the root row:
 
    ```json
@@ -59,6 +59,18 @@ Optional `~/.config/herdr-app/mods/pr-watch/config.json`. Every field is optiona
 | `notifications` | `true` | Show Herdr notifications for dot changes. |
 
 A bad value falls back to its default and the panel shows one line saying what was wrong.
+
+## Auto-add from agents
+
+When an agent opens a pull request with `gh pr create`, PR Watch can add it for you. The panel has an **Auto-add from agents** section with one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
+
+- **Enable** writes one hook entry into the agent's own config and backs the file up first. Claude Code gets a `PostToolUse` entry for `Bash` in `~/.claude/settings.json`. Codex gets the same in `~/.codex/hooks.json`, next to Herdr's own entry. OpenCode gets a plugin file, `~/.config/opencode/plugins/pr-watch-capture.js`.
+- **Disable** removes only the entries and the plugin file that PR Watch added. Backups are named `*.bak-prwatch-*` next to each file.
+- The hook only reads a successful `gh pr create` and its URL. It writes that URL to a queue under `~/.config/herdr-app/data/pr-watch/queue/`, and the panel adds the pull request, once. It never scans or polls for other pull requests, and a create that reports an existing pull request is ignored.
+- **Codex** asks you to approve a new hook once in `/hooks`, and again if the hook changes. The panel reminds you.
+- **OpenCode** needs v2 (the plugin uses the v2 tool hook). OpenCode loads plugins when its server starts, so restart it after enabling.
+- Enable records the full path to Node.js, so if you change Node versions, turn auto-add off and on again.
+- A Herdr update can rewrite Herdr's own `hooks.json`. If the Codex row shows Off after an update, click Enable again.
 
 ## Limits
 

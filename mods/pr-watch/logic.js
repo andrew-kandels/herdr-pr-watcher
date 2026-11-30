@@ -238,3 +238,41 @@ export function hostBlockId(layoutRoot, mod) {
   const paths = hostPaths(layoutRoot, mod);
   return paths.length ? paths[0][paths[0].length - 1].id ?? null : null;
 }
+
+// --- Auto-add from agents: the shell call an agent's hook reports, and the pull request it created.
+
+const CREATE_RE = /\bgh\s+pr\s+create\b/;
+const PULL_URL_RE = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+
+// The command and output of one shell call, from a hook's input (Claude Code and Codex send tool_input and
+// tool_response; the OpenCode plugin sends the same shape).
+export function shellCall(input) {
+  const command = typeof input?.tool_input?.command === "string" ? input.tool_input.command : "";
+  const response = input?.tool_response;
+  const output = typeof response === "string" ? response : response == null ? "" : JSON.stringify(response);
+  return { command, output };
+}
+
+// The pull request a `gh pr create` made, as a reference, or null. An "already exists" answer is not a new
+// pull request (gh prints the existing one's URL), so it is ignored.
+export function createdPullRequest(input) {
+  const { command, output } = shellCall(input);
+  if (!CREATE_RE.test(command) || /already exists/i.test(output)) return null;
+  const url = output.match(PULL_URL_RE)?.[0];
+  return url ? parsePrRef(url) : null;
+}
+
+// The file a capture writes to the queue folder, and what the panel reads back from it.
+export function queueEntry(ref, source, at) {
+  return { url: prUrl(ref), source, at };
+}
+
+export function parseQueueEntry(text) {
+  try {
+    const entry = JSON.parse(text);
+    const ref = parsePrRef(entry?.url);
+    return ref ? { ref, source: String(entry.source ?? ""), at: String(entry.at ?? "") } : null;
+  } catch {
+    return null;
+  }
+}
