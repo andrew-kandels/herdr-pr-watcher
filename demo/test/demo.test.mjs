@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildScene, assertDemoHome, SCENE } from "../build.mjs";
+import { buildScene, assertDemoHome, patchMain, SCENE } from "../build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const modDir = join(here, "..", "..", "mods", "pr-watch");
@@ -71,4 +71,20 @@ test("the github stub exports what main.js imports from github.js", () => {
 test("the agents stub exports what main.js imports from agents.js", () => {
   const exports = exportedBy(join(shimDir, "agents.js"));
   for (const name of importedFrom("main.js", "agents")) assert.ok(exports.has(name), `agents stub is missing ${name}`);
+});
+
+test("the label-form patch applies to the real main.js, and fails loudly when main.js changes", () => {
+  const main = readFileSync(join(modDir, "main.js"), "utf8");
+  const shot = scene.shots.find((x) => x.labelForm);
+  const patched = patchMain(main, scene, shot.labelForm);
+  assert.match(patched, /demoText/);
+  assert.throws(() => patchMain(main.replace("this.watchQueue(cx);", "this.watchQueue2(cx);"), scene, shot.labelForm), /main\.js changed/);
+  assert.throws(() => patchMain(main, scene, { item: "nobody/none#1", text: "x", color: "red" }), /not in the scene/);
+  assert.throws(() => patchMain(main, scene, { item: shot.labelForm.item, text: "x", color: "chartreuse" }), /unknown label color/);
+});
+
+test("every shot uses a crop the screenshot script understands", () => {
+  for (const shot of scene.shots) {
+    assert.ok(shot.crop === undefined || shot.crop === "center", `crop ${shot.crop} on ${shot.name}`);
+  }
 });

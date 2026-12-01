@@ -4,7 +4,7 @@
 // saved list of fictional pull requests, and stubs for gh and the agents' config files.
 //
 //   node demo/build.mjs                  build the demo and open its window
-//   node demo/build.mjs --auto-open      same, with the auto-add section open
+//   node demo/build.mjs --shot <name>    the same, set up for one shot from demo.json
 //   node demo/build.mjs --no-launch      build the files only
 //   node demo/build.mjs --stop           close the demo window
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync, readdirSync } from "node:fs";
@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join, dirname, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, execFileSync } from "node:child_process";
-import { dotFor } from "../mods/pr-watch/logic.js";
+import { dotFor, LABEL_COLORS } from "../mods/pr-watch/logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MOD = resolve(here, "..", "mods", "pr-watch");
@@ -117,9 +117,39 @@ const REAL_LAYOUT = {
   children: [{ id: "prwatch", type: "block", size: { px: 340 }, content: { mod: "pr-watch" } }],
 };
 
-export function writeDemo(home, scene, options = {}) {
+// The label form is an overlay that only opens from a right-click, which a screenshot cannot do. For the
+// demo copy only, main.js is patched at build time to open it at start. Each anchor must match exactly once,
+// so a change to main.js fails the build instead of silently skipping the patch.
+export function patchMain(text, scene, labelForm) {
+  const item = scene.items.find((i) => `${i.repo}#${i.number}`.toLowerCase() === labelForm.item.toLowerCase());
+  if (!item) throw new Error(`labelForm item ${labelForm.item} is not in the scene`);
+  if (!LABEL_COLORS.some((c) => c.id === labelForm.color)) throw new Error(`unknown label color ${labelForm.color}`);
+  const demo = {
+    key: `${item.repo}#${item.number}`.toLowerCase(),
+    title: `${item.repo} #${item.number}`,
+    text: labelForm.text,
+    color: labelForm.color,
+  };
+  const colorAnchor = "      this.labelColor = LABEL_COLORS[0].id;\n";
+  const openAnchor = "    this.watchQueue(cx);\n  }\n";
+  for (const anchor of [colorAnchor, openAnchor]) {
+    const count = text.split(anchor).length - 1;
+    if (count !== 1) throw new Error(`main.js changed: the demo patch anchor matched ${count} times`);
+  }
+  return text
+    .replace(colorAnchor, colorAnchor + "      if (overlay.demoText) { this.labelText = overlay.demoText; this.labelColor = overlay.demoColor; this.labelField.set_value(overlay.demoText); }\n")
+    .replace(openAnchor, `    this.watchQueue(cx);
+    {
+      const DEMO = ${JSON.stringify(demo)};
+      openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 312, props: { label: true, key: DEMO.key, title: DEMO.title, known: labelUses(this.items), demoText: DEMO.text, demoColor: DEMO.color } });
+    }
+  }
+`);
+}
+
+export function writeDemo(home, scene, shot = {}) {
   const target = assertDemoHome(home);
-  const built = buildScene(scene, options);
+  const built = buildScene(scene, { autoOpen: Boolean(shot.autoOpen) });
   rmSync(target, { recursive: true, force: true });
   const mod = join(target, "mods", "pr-watch");
   mkdirSync(join(mod, "icons"), { recursive: true });
@@ -127,7 +157,9 @@ export function writeDemo(home, scene, options = {}) {
   mkdirSync(join(target, "layouts"), { recursive: true });
   mkdirSync(join(target, "data", "pr-watch"), { recursive: true });
 
-  for (const file of ["main.js", "logic.js", "mod.json", "package.json"]) copyFileSync(join(MOD, file), join(mod, file));
+  for (const file of ["logic.js", "mod.json", "package.json"]) copyFileSync(join(MOD, file), join(mod, file));
+  const main = readFileSync(join(MOD, "main.js"), "utf8");
+  writeFileSync(join(mod, "main.js"), shot.labelForm ? patchMain(main, scene, shot.labelForm) : main);
   copyFileSync(join(MOD, "agents.js"), join(mod, "agents.real.js"));
   copyFileSync(join(SHIMS, "agents.js"), join(mod, "agents.js"));
   copyFileSync(join(SHIMS, "github.js"), join(mod, "github.js"));
@@ -194,11 +226,12 @@ export async function launchDemo(home, timeoutMs = 40000) {
 }
 
 function parseArgs(argv) {
-  const args = { home: DEFAULT_HOME, autoOpen: false, launch: true, stop: false };
+  const args = { home: DEFAULT_HOME, shot: null, launch: true, stop: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--home") args.home = argv[++i];
-    else if (a === "--auto-open") args.autoOpen = true;
+    else if (a === "--shot") args.shot = argv[++i];
+    else if (a === "--auto-open") args.shot = "auto-add";
     else if (a === "--no-launch") args.launch = false;
     else if (a === "--stop") args.stop = true;
     else throw new Error(`unknown option ${a}`);
@@ -216,8 +249,10 @@ async function main() {
   // Stop a running demo first: it keeps its saved state in memory and would write it back over the new files.
   stopDemo(home);
   const scene = JSON.parse(readFileSync(SCENE, "utf8"));
-  writeDemo(home, scene, { autoOpen: args.autoOpen });
-  console.log(`demo built in ${home} (${scene.items.length} pull requests${args.autoOpen ? ", auto-add open" : ""})`);
+  const shot = args.shot ? scene.shots.find((s) => s.name === args.shot) : {};
+  if (!shot) throw new Error(`no shot named ${args.shot} in demo.json`);
+  writeDemo(home, scene, shot);
+  console.log(`demo built in ${home} (${scene.items.length} pull requests${args.shot ? `, shot ${args.shot}` : ""})`);
   if (args.launch) {
     const status = await launchDemo(home);
     console.log(`demo window ready: layout ${status.layout}`);

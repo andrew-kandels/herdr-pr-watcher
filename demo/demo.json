@@ -1,13 +1,14 @@
 {
-  "viewer": "priya",
-  "agents": { "claude": "on", "codex": "off", "opencode": "off" },
+  "viewer": "andrew",
+  "agents": { "claude": "on", "codex": "off", "opencode": "on" },
   "shots": [
     { "name": "panel" },
-    { "name": "auto-add", "autoOpen": true }
+    { "name": "auto-add", "autoOpen": true },
+    { "name": "add-label", "crop": "center", "labelForm": { "item": "acme/api#124", "text": "code review", "color": "purple" } }
   ],
   "items": [
     {
-      "repo": "acme/web-app", "number": 42, "title": "Add rate limit to login", "author": "priya",
+      "repo": "acme/web-app", "number": 42, "title": "Add rate limit to login", "author": "andrew",
       "createdHoursAgo": 72, "updatedHoursAgo": 3,
       "reviewDecision": "APPROVED", "reviews": 1, "comments": 1,
       "dot": "gray", "labels": [{ "text": "needs review", "color": "blue" }]
@@ -31,7 +32,7 @@
       "dot": "green", "labels": []
     },
     {
-      "repo": "acme/api", "number": 124, "title": "Add audit log export", "author": "priya",
+      "repo": "acme/api", "number": 124, "title": "Add audit log export", "author": "andrew",
       "createdHoursAgo": 30, "updatedHoursAgo": 20,
       "reviewDecision": "REVIEW_REQUIRED", "ci": "running", "pending": 2,
       "dot": "gray", "labels": [{ "text": "code review", "color": "purple" }]

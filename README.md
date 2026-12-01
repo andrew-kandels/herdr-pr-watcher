@@ -4,15 +4,34 @@ A Herdr desktop mod that snapshots GitHub pull requests and alerts you when ther
 
 Everything comes from the `gh` command, so there is no token to set up. Auto-add is optional (see [Auto-add from agents](#auto-add-from-agents)).
 
-## Screenshots
-
 ![PR Watcher panel with pull requests grouped by repository, their dots, labels and status](docs/screenshots/panel.png)
 
-With auto-add open, each agent shows whether it is set up to add pull requests:
+*Fictional repositories and people, from the demo in `demo/`.*
 
-![PR Watcher with the auto-add section open](docs/screenshots/auto-add.png)
+## Contents
 
-The screenshots use fictional repositories and people, made by the demo in `demo/`.
+- [Use](#use)
+- [Install](#install)
+- [Labels](#labels)
+- [The dot](#the-dot)
+- [Configuration](#configuration)
+- [Auto-add from agents](#auto-add-from-agents)
+- [Limits](#limits)
+- [Development](#development)
+- [License](#license)
+
+## Use
+
+- Paste a pull request URL (`https://github.com/owner/repo/pull/123`) or `owner/repo#123` in the field and press Enter.
+- **Several at once:** paste a list. URLs and `owner/repo#123` can be separated by spaces, new lines or commas, or run together. Enter adds them all. The panel reports how many were added, and anything that was not a pull request is listed.
+- **Already tracked:** a pull request that is already in the panel is recognized and not added again. The panel says which one it was.
+- Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
+- Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
+- Click a row: it opens on GitHub and the dot goes gray.
+- Click the × on the right of a row: stops tracking that pull request. Nothing changes on GitHub.
+- **Labels:** see [Labels](#labels).
+- The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
+- The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
 
 ## Install
 
@@ -38,22 +57,13 @@ The screenshots use fictional repositories and people, made by the demo in `demo
    Herdr treats an edited `keys.json` as yours from then on, so new default shortcuts must be added by hand.
 5. Herdr reloads the mod on every save of its files.
 
-## Use
-
-- Paste a pull request URL (`https://github.com/owner/repo/pull/123`) or `owner/repo#123` in the field and press Enter.
-- **Several at once:** paste a list. URLs and `owner/repo#123` can be separated by spaces, new lines or commas, or run together. Enter adds them all. The panel reports how many were added, and anything that was not a pull request is listed.
-- **Already tracked:** a pull request that is already in the panel is recognized and not added again. The panel says which one it was.
-- Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
-- Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
-- Click a row: it opens on GitHub and the dot goes gray.
-- Click the × on the right of a row: stops tracking that pull request. Nothing changes on GitHub.
-- **Labels:** see [Labels](#labels).
-- The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
-- The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
-
 ## Labels
 
 Labels are short notes you attach to a pull request, such as "needs review" or "waiting on design". They are for your own use in the panel.
+
+![Adding a label: a typed label, its matching label from the list, and the color choices](docs/screenshots/add-label.png)
+
+*Adding a label. Labels you already use are offered as you type.*
 
 - **Add:** right-click a row and choose "Add label…". A form asks for the label text and a color.
   - The text can be up to 20 characters. The form shows a counter and stops accepting more characters.
@@ -103,6 +113,10 @@ When an agent opens a pull request with `gh pr create`, PR Watcher can add it fo
 - **OpenCode** needs v2, because the plugin uses the v2 tool hook. OpenCode loads plugins when its server starts, so restart it after enabling.
 - Enable records the full path to Node.js, so if you change Node versions, turn auto-add off and on again.
 - A Herdr update can rewrite Herdr's own `hooks.json`. If the Codex row shows Off after an update, click Enable again.
+
+![PR Watcher with the auto-add section open](docs/screenshots/auto-add.png)
+
+*With auto-add open, each agent shows whether it is set up to add pull requests.*
 
 ## Limits
 
