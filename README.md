@@ -41,14 +41,16 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
    { "id": "prwatch", "type": "block", "size": { "px": 340 }, "min": 240, "max": 600, "content": { "mod": "pr-watch" } }
    ```
 
-   Herdr's own layouts are read-only, so use a copy: `herdr-app do layout.clone '{"name":"main","as":"main-prwatch"}'`, then add the block to the copy.
-4. Show and hide the panel with `ctrl-shift-m`. Add this to `~/.config/herdr-app/keys.json`, using your layout's name (`mods/pr-watch/keys.json` has the same snippet for `main-prwatch`):
+   Herdr's own layouts are read-only, so use a copy: `herdr-app do layout.clone '{"name":"main","as":"my-layout"}'`, then add the block to the copy.
+4. Show and hide the panel with `ctrl-shift-m`. Add this to the `global` section of `~/.config/herdr-app/keys.json` (`mods/pr-watch/keys.json` has the same snippet):
 
    ```json
-   "layout:main-prwatch": { "ctrl-shift-m": "layout.toggle:prwatch" }
+   "ctrl-shift-m": "layout.toggle:prwatch"
    ```
 
-   The panel also has a palette entry, "Show or hide PR Watcher" (`ctrl-shift-p`). It works from any layout that has the panel. Shifted punctuation such as `ctrl-shift-;` did not fire on this machine, so the hotkey uses a letter.
+   It works in any layout that has the `prwatch` block from step 3. In other layouts, pressing it shows an error toast.
+
+   The panel also has a palette entry, "Show or hide PR Watcher" (`ctrl-shift-p`), which works wherever the panel is.
 
    Herdr treats an edited `keys.json` as yours from then on, so new default shortcuts must be added by hand.
 5. Herdr reloads the mod on every save of its files.

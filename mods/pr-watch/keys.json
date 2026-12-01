@@ -1,5 +1,5 @@
 {
-  "layout:main-prwatch": {
+  "global": {
     "ctrl-shift-m": "layout.toggle:prwatch"
   }
 }

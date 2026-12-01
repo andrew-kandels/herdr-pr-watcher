@@ -1,43 +1,56 @@
 # PR Watcher
 
-A sidebar that follows the GitHub pull requests you care about. You paste a PR link, and it becomes a row with a dot: gray until something needs a look, then red, orange or green. Clicking the row opens it on GitHub and clears the dot.
+A sidebar that snapshots GitHub pull requests and alerts you when there's activity. Paste a PR link and it becomes a row with a colored dot: gray until something needs a look, then red, orange or green. Clicking the row opens it on GitHub and clears the dot. It only tracks pull requests you add, and it can optionally add the ones your coding agents open.
 
-**What you see:** a 340 px column on the right of the window. A header ("PR Watcher", the number tracked, `⟳`), a field that says "Paste a pull request URL", and below it the list. Rows are grouped under a heading per repository (`owner/repo`, with a count). Within a repository they are sorted by author, then by the newest activity. Each row has a colored dot, the title on one line, and a dim line with `#number`, `@author` (or `@you · you` for your own), the age, the status chip and, when the dot is colored, `last activity <age>`. On the far right is a checkbox, filled, that stops tracking the PR. Config problems and failed refreshes show as amber lines under the field. Notifications appear as toasts.
+![PR Watcher panel with pull requests grouped by repository, their dots, labels and status](preview.png)
 
-**How it behaves:** paste a URL (or `owner/repo#123`) and press Enter. The PR is read with `gh` and added with a gray dot, and the field clears. Duplicates and non-PR text get a red line. Clicking a row opens the PR in the browser and makes its current state the baseline, so the dot goes gray. The checkbox removes the row without touching GitHub. `⟳` checks now.
+**What you see:** a 340 px column on the right of the window. The header has the title "PR Watcher", a count of tracked pull requests, a ⚙ gear and a ⟳ refresh icon. Under it is a field that says "Paste a pull request URL". Below that is the list: a heading per repository with its count, then the pull requests, sorted by author and then by newest activity. Each row has a colored dot, the title on one line, and a dim line with `#number`, `@author` (or `@you · you`), the age, a status chip (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, `last activity <age>`. A muted × sits on the far right. Labels sit on a third line as colored rounded boxes. Opening the gear shows an "Auto-add from agents" section with one row per agent (Claude Code, Codex, OpenCode), each On, Off or Not installed, with an Enable or Disable button. Notifications appear as toasts.
 
-The dot compares the latest snapshot with the baseline, highest priority first:
-- Red: a CI check failed that was not failing in the baseline. It shows at once, even while other checks run.
-- Orange: a new review, review thread, inline comment or conversation comment, or a review that now approves or requests changes.
-- Green: CI has finished with no failures (and the baseline was not already finished on that commit), or the branch is further behind its base. Partly finished CI stays gray.
-- Gray: nothing new. Purple: merged. A closed PR is dim. Neither notifies.
-
-A dot that changes into red, orange or green sends one notification. Its title is "PR Activity: <reason>" (for example "PR Activity: New review or comment"), and its body is the repository, number and pull request title (for example "acme/web-app #812 feat(WEB-101): add company features settings page"). Going back to gray lets the next change notify again.
-
-Polling runs only while the panel is shown: once when it is shown, every 5 minutes while visible, and every minute while a tracked PR has a running check. Nothing is read while it is hidden. `ctrl-shift-;` shows and hides it.
+**How it behaves:**
+- **Adding:** paste one or more pull request URLs, or `owner/repo#123`, separated by spaces, new lines or commas, and press Enter. Pull requests already tracked are not added again. The line under the field says how many were added and lists anything that was not a pull request.
+- **Opening:** clicking a row opens the pull request in the browser and makes its current state the baseline, so the dot goes gray.
+- **Stop tracking:** the × removes a row. Nothing changes on GitHub.
+- **Dots:** the baseline is what you last looked at. The dot compares the latest snapshot with it, highest priority first. Red: a CI check failed that wasn't failing before, even while others still run. Orange: new reviews, review threads, inline or conversation comments, or a review that now approves or requests changes. Green: CI finished with no failures on the same commit, or the branch fell further behind its base. Partly finished CI stays gray. Purple: merged. A closed pull request shows a dim dot. Neither purple nor dim dots notify.
+- **Notifications:** a color change into red, orange or green sends one toast titled `PR Activity: <reason>`, with the repository, number and title in the body. Going back to gray lets the next change notify again.
+- **Labels:** right-click a row and choose "Add label…". Type up to 20 characters and pick one of seven colors: red, orange, yellow, green, blue, purple or gray. The form lists labels already used on other pull requests, most used first, and narrows them as you type. Clicking one applies it straight away. To remove a label, hover it and click the × on its left. Labels are kept in the panel only.
+- **Refreshing:** the panel checks each pull request when it is shown, then every 5 minutes while visible, and every minute while a CI check is running. Nothing is checked while it's hidden. ⟳ checks now. With no pull requests tracked, ⟳ shows a toast asking you to paste one first.
+- **Signed out of GitHub:** the panel shows "Sign in to GitHub: run `gh auth login` in a terminal" under the field, and a toast asks you to sign in. It clears once a GitHub call works again.
+- **Auto-add:** Enable writes one `PostToolUse` hook for `Bash` into the agent's own configuration: `~/.claude/settings.json` for Claude Code, `~/.codex/hooks.json` for Codex, and a plugin file in `~/.config/opencode/plugins/` for OpenCode. Each file is backed up first. The hook only reads a successful `gh pr create` and its URL, and the panel adds that pull request once. Disable removes only what Enable added. Auto-add never polls GitHub or adds pull requests made any other way.
+- **Hotkey and palette:** `ctrl-shift-m` shows or hides the panel. The command palette has "Show or hide PR Watcher".
 
 **Built from:**
-- Layout: a copy of `main` (`main-prwatch`) with a root child `{ "id": "prwatch", "type": "block", "size": { "px": 340 }, "min": 240, "max": 600, "content": { "mod": "pr-watch" } }`. `keys.json` section `layout:main-prwatch` binds `ctrl-shift-;` to `layout.toggle:prwatch`.
-- Mod `pr-watch` (`mod.json`: `place` right, `size` 340): `main.js` is the view, built from `View`, `div`, `v_flex`, `h_flex`, `InputState` and `Input`, with `theme()` colors. `logic.js` is pure: references, CI summaries, the dot, notifications, sorting, config and the layout check. `github.js` makes the `gh` calls.
-- Herdr functions: `exec("gh", …)` for one GraphQL pull request read (`gh api graphql`) and one compare (`gh api repos/…/compare/…`), plus `gh api user`. `layout()` for visibility and the block id. `notify({ title, body, level, action })` for notifications, with `action` `layout.show` on the block. `readTextFile` and `appHome()` for `config.json`. `cx.timer.every`, `cx.open_url`, `localStorage` for the tracked list, `checking()` to skip side effects under `herdr-app check`. For auto-add: `watchFolder` on the queue folder (event-driven), `readTextFile` and `writeTextFile` for the agents' config files, `exec` for `node`, `test` and `rm`, and `home()`. Capture (`capture/record.mjs`, `capture/opencode-plugin.js`) runs outside Herdr, in each agent.
-- No other programs run.
+- **Layout:** a copy of `main` with a root child `{ "id": "prwatch", "type": "block", "size": { "px": 340 }, "min": 240, "max": 600, "content": { "mod": "pr-watch" } }`.
+- **Keys:** `keys.json` binds `ctrl-shift-m` in the `global` section to `layout.toggle:prwatch`.
+- **Mod:** `mod.json` sets `place` to `right`, `size` to 340, and declares the palette entry (`layout.toggle` with `id: prwatch`).
+- **Files:**
+  - `main.js`: the view. It uses `View`, `div` and `svg` from gpui-kit, `v_flex`, `h_flex`, `InputState` and `Input` from gpui-base, and `theme()` for colors.
+  - `logic.js`: the pure rules, with no Herdr imports. It covers references, CI summaries, the dot, notifications, sorting, config, labels, multi-URL parsing and the layout check.
+  - `github.js`: the `gh` calls.
+  - `agents.js`: the hook edits, with backups.
+  - `capture/record.mjs`, `capture/queue.mjs` and `capture/opencode-plugin.js`: run by the agents, outside Herdr, to queue pull requests.
+  - `icons/`: the gear, refresh and × icons.
+  - `config.example.json`: the optional settings.
+- **Herdr functions:** `exec` (for `gh`, `node`, `test` and `rm`), `readTextFile` and `writeTextFile` (for config and the store), `watchFolder` (for the queue), `layout()` (visibility and the block id), `notify`, `openOverlay`, `closeOverlay`, `setShared`, `shared`, `props`, `home`, `appHome`, `checking`, `localStorage`, `cx.timer.every`, `cx.open_url`, and `cx.spawn`.
+- **Programs run:** `gh` (GraphQL and REST), `node` (its path is recorded for the hooks), `test` and `rm`.
 
 **Watch out:**
-- The hotkey names the block id (`prwatch`) and the layout (`main-prwatch`). Another layout needs its own block with the same id, or the key does nothing.
-- Herdr's own layouts are read-only and Herdr does not dock this mod into them. Clone the layout first.
-- `herdr-app check` cannot reach `gh`, so nothing it reports covers GitHub calls. Run the mod once against a real PR.
-- Review and comment counts read the first 100 review threads, and checks read the first 100 on the latest commit. Larger PRs can under-count.
-- The branch-behind count needs GitHub's compare call. When it fails, the branch counts as not behind.
-- Clicks and typing are not covered by the checks. Check that a row click opens the PR and resets the dot, and that the checkbox removes the row.
+- Needs `gh` signed in. Nothing works without it.
+- The block must have the id `prwatch`. The hotkey and the toast's action depend on that id. Another layout needs its own block with that id. Without it, the hotkey shows an error toast.
+- Herdr's own layouts are read-only. Clone `main` and add the block to the copy.
 - The mod runtime has no `structuredClone`. Copy with a JSON round trip.
-- `fs.readFile` and `fs.rm` from `fs/promises` never settled in the panel. Read with Herdr's `readTextFile` and delete with `exec("rm", …)`. `fs.readdir` and `fs.mkdir` work.
-- Auto-add (`capture/`, `agents.js`) writes the agents' own config files. Each write backs the file up first, and Disable removes only what Enable added. Codex needs a one-time `/hooks` approval that the mod cannot give.
-- Only the `gh` login's access to a repository matters. A PR in a repository you cannot read shows a readable error line, not a dot.
+- `fs.readFile` and `fs.rm` from `fs/promises` did not settle inside the panel. Read with `readTextFile` and delete with `exec("rm", …)`. `fs.readdir` and `fs.mkdir` work.
+- Auto-add writes the agents' own configuration files. Each write is backed up first, and Disable removes only what Enable added. Enable records the full path to Node.js, so turn auto-add off and on again after changing Node versions.
+- Codex asks you to approve a new hook once in `/hooks`, and again if the hook changes. OpenCode loads plugins when its server starts, so restart it after enabling. A Herdr update can rewrite Herdr's own `hooks.json`; if the Codex row shows Off afterwards, click Enable again.
+- Review and comment counts read the first 100 review threads. CI checks read the first 100 on the latest commit. Larger pull requests can under-count.
+- Branch freshness comes from GitHub's compare call. If that call fails, the branch counts as not behind.
+- `herdr-app check` does not reach `gh` and does not click anything. Test a real pull request and the buttons in a running window.
 
 **Done when:**
-- `node --test` in `mods/pr-watch` passes (the dot table, notification steps, parsing, sorting, config, layout check).
+- `node --test` in `mods/pr-watch` passes (49 tests: the dot, notifications, parsing, sorting, config, labels, the layout check, and the agent hook edits against temporary config files).
 - `herdr-app check mods/pr-watch` passes.
-- A pasted real PR is read through `gh` and shows its title, author, age and status.
-- A seeded baseline that differs from the latest state shows the right dot color (red, orange, green, gray).
-- Hiding the panel with `ctrl-shift-;` stops polling, and showing it polls again at once.
-- Clicking a row resets its dot to gray, and the checkbox stops tracking it.
+- Pasting a real pull request adds a row with a gray dot. Clicking the row opens it and clears the dot.
+- The × stops tracking that pull request, and nothing changes on GitHub.
+- Right-click → "Add label…" adds a label with the chosen color. The × on a label removes it. Clicking a suggested label applies it straight away.
+- ⚙ opens the auto-add section. Enable writes a backup and the hook, Disable restores the file, and a real `gh pr create` by an enabled agent adds its pull request once.
+- `ctrl-shift-m` shows and hides the panel, and the palette lists "Show or hide PR Watcher".
+- With `gh` signed out, the panel shows the sign-in note and the toast appears once.
