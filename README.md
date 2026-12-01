@@ -6,8 +6,6 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 
 ![PR Watcher panel with pull requests grouped by repository, their dots, labels and status](docs/screenshots/panel.png)
 
-*Fictional repositories and people, from the demo in `demo/`.*
-
 ## Contents
 
 - [Use](#use)
