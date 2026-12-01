@@ -4,6 +4,16 @@ A Herdr desktop mod that snapshots GitHub pull requests and alerts you when ther
 
 Everything comes from the `gh` command, so there is no token to set up. Auto-add is optional (see [Auto-add from agents](#auto-add-from-agents)).
 
+## Screenshots
+
+![PR Watcher panel with pull requests grouped by repository, their dots, labels and status](docs/screenshots/panel.png)
+
+With auto-add open, each agent shows whether it is set up to add pull requests:
+
+![PR Watcher with the auto-add section open](docs/screenshots/auto-add.png)
+
+The screenshots use fictional repositories and people, made by the demo in `demo/`.
+
 ## Install
 
 1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is needed for the tests and for auto-add.
@@ -108,6 +118,19 @@ cd mods/pr-watch
 node --test
 herdr-app check .
 ```
+
+### Demo and screenshots
+
+`demo/` builds a separate Herdr window with fictional pull requests, so screenshots never show your own setup. The scene is `demo/demo.json`, with no dependencies beyond Node.
+
+```sh
+node demo/test/demo.test.mjs      # or: node --test demo/test/
+node demo/build.mjs               # build the demo in /tmp/prw-demo and open its window
+node demo/build.mjs --stop        # close the demo window
+node demo/shoot.mjs               # rebuild each shot in demo.json and write docs/screenshots/
+```
+
+The demo uses its own Herdr home, never yours, and refuses any folder that holds your real one. Its stubs answer `gh` and the agents' status from the scene, so it never calls GitHub or writes to your agent configs. Screenshots need `magick` (ImageMagick) and a running Herdr.
 
 The tests (40 of them) cover:
 

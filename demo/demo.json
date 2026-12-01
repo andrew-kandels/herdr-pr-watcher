@@ -1,0 +1,59 @@
+{
+  "viewer": "priya",
+  "agents": { "claude": "on", "codex": "off", "opencode": "off" },
+  "shots": [
+    { "name": "panel" },
+    { "name": "auto-add", "autoOpen": true }
+  ],
+  "items": [
+    {
+      "repo": "acme/web-app", "number": 42, "title": "Add rate limit to login", "author": "priya",
+      "createdHoursAgo": 72, "updatedHoursAgo": 3,
+      "reviewDecision": "APPROVED", "reviews": 1, "comments": 1,
+      "dot": "gray", "labels": [{ "text": "needs review", "color": "blue" }]
+    },
+    {
+      "repo": "acme/web-app", "number": 57, "title": "Redesign checkout summary", "author": "maya",
+      "createdHoursAgo": 120, "updatedHoursAgo": 2,
+      "reviewDecision": "CHANGES_REQUESTED", "reviews": 2, "comments": 5, "threads": 3, "inline": 4,
+      "dot": "orange", "labels": [{ "text": "design", "color": "purple" }]
+    },
+    {
+      "repo": "acme/web-app", "number": 61, "title": "Fix flaky session test", "author": "lee",
+      "createdHoursAgo": 20, "updatedHoursAgo": 1,
+      "reviewDecision": "REVIEW_REQUIRED", "ci": "failing", "failed": ["build"], "pending": 1,
+      "dot": "red", "labels": [{ "text": "blocked", "color": "red" }]
+    },
+    {
+      "repo": "acme/api", "number": 118, "title": "Migrate billing to v2 endpoints", "author": "sam",
+      "createdHoursAgo": 80, "updatedHoursAgo": 4,
+      "reviewDecision": "REVIEW_REQUIRED", "ci": "passed",
+      "dot": "green", "labels": []
+    },
+    {
+      "repo": "acme/api", "number": 124, "title": "Add audit log export", "author": "priya",
+      "createdHoursAgo": 30, "updatedHoursAgo": 20,
+      "reviewDecision": "REVIEW_REQUIRED", "ci": "running", "pending": 2,
+      "dot": "gray", "labels": [{ "text": "code review", "color": "purple" }]
+    },
+    {
+      "repo": "acme/design-system", "number": 9, "title": "Tokens for dark mode", "author": "maya",
+      "createdHoursAgo": 14, "updatedHoursAgo": 6,
+      "isDraft": true, "ci": "running", "pending": 2,
+      "dot": "gray", "labels": []
+    },
+    {
+      "repo": "acme/infra-tools", "number": 33, "title": "Bump terraform provider", "author": "lee",
+      "createdHoursAgo": 50, "updatedHoursAgo": 5,
+      "reviewDecision": "APPROVED", "ci": "passed", "behind": 4,
+      "baseline": { "behind": 1, "ci": "passed" },
+      "dot": "green", "labels": [{ "text": "code review", "color": "purple" }]
+    },
+    {
+      "repo": "acme/design-system", "number": 8, "title": "Icon set cleanup", "author": "maya",
+      "createdHoursAgo": 200, "updatedHoursAgo": 40,
+      "state": "MERGED", "ci": "passed", "reviewDecision": "APPROVED",
+      "dot": "merged", "labels": []
+    }
+  ]
+}
