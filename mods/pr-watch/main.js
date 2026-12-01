@@ -458,11 +458,11 @@ function row(p, t, item) {
           .child(div().flex_none().child(ago(s.createdAt)))
           .child(div().flex_none().text_color(chipColor).child(statusLabel(s)))
           .when(attention, (el) => el.child(div().flex_none().truncate().child(`last activity ${ago(s.updatedAt)}`))))))
-    .child(div().id(`pr-watch-stop-${item.key}`).w(14).h(14).flex_none().flex().items_center().justify_center().rounded(3).border_1().border_color(t.accent)
-      .text_size(10).text_color(t.accent).cursor_pointer()
+    .child(div().id(`pr-watch-stop-${item.key}`).w(18).h(18).flex_none().flex().items_center().justify_center().rounded(4).text_color(t.dim).cursor_pointer()
+      .hover((st) => st.bg(t.selected).text_color(t.foreground))
       .tooltip("Stop tracking")
       .on_click((_e, cx) => p.stop(item, cx))
-      .child("✓")))
+      .child(svg("mods/pr-watch/icons/x.svg").size(12).flex_none())))
     .when((item.labels ?? []).length > 0, (el) => el.child(labelLine(p, item)));
 }
 

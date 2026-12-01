@@ -36,7 +36,7 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 - Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
 - Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
 - Click a row: it opens on GitHub and the dot goes gray.
-- Click the checkbox on the right: stops tracking that pull request. Nothing changes on GitHub.
+- Click the × on the right of a row: stops tracking that pull request. Nothing changes on GitHub.
 - **Labels:** see [Labels](#labels).
 - The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
 - The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
@@ -97,7 +97,7 @@ When an agent opens a pull request with `gh pr create`, PR Watcher can add it fo
 
 - Review and comment counts come from the first 100 review threads, and CI checks come from the first 100 checks on the latest commit. A pull request with more than that will not count the rest.
 - Branch freshness comes from GitHub's compare call. If that call fails, the branch is shown as not behind.
-- Clicking a row opens the pull request in your browser, and the checkbox stops tracking. Neither changes anything on GitHub.
+- Clicking a row opens the pull request in your browser, and the × stops tracking. Neither changes anything on GitHub.
 - Auto-add only sees `gh pr create` calls made through Claude Code, Codex or OpenCode with their hooks enabled. Pull requests created in other ways are not added.
 
 ## Development
