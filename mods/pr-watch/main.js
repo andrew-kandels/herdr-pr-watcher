@@ -340,12 +340,12 @@ export default class PrWatch extends View {
   }
 
   // The label form's Add: passes the label to the panel, which stores it (see applyLabel).
-  // A label already used elsewhere: fills the form with its text and color. Add still needs a click.
+  // A label already used elsewhere: applies it to this pull request straight away, with its color.
   pickLabel(use, cx) {
     this.labelText = use.text;
     this.labelColor = use.color;
     this.labelField.set_value(use.text);
-    cx.notify();
+    this.submitLabel(cx);
   }
 
   submitLabel() {
