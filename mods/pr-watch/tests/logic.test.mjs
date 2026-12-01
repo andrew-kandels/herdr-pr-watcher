@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked, labelUses, matchLabels,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -301,4 +301,24 @@ test("splitTracked separates pull requests that are already tracked, so they are
   assert.deepEqual(fresh.map((r) => r.key), ["acme/widgets#2"]);
   assert.deepEqual(already.map((r) => r.key), ["acme/widgets#1"]);
   assert.deepEqual(splitTracked(refs, new Set()).fresh.length, 2);
+});
+
+test("labelUses lists each label once, most used first, with its most common color", () => {
+  const items = [
+    { labels: [{ text: "CR", color: "orange" }, { text: "rest", color: "red" }] },
+    { labels: [{ text: "cr", color: "yellow" }] },
+    { labels: [{ text: "CR", color: "orange" }] },
+    {},
+  ];
+  assert.deepEqual(labelUses(items), [{ text: "CR", color: "orange" }, { text: "rest", color: "red" }]);
+  assert.deepEqual(labelUses([]), []);
+});
+
+test("matchLabels keeps the uses that contain what is typed, and everything when nothing is typed", () => {
+  const uses = [{ text: "code review", color: "blue" }, { text: "CR", color: "orange" }, { text: "rest", color: "red" }];
+  assert.deepEqual(matchLabels(uses, "").map((u) => u.text), ["code review", "CR", "rest"]);
+  assert.deepEqual(matchLabels(uses, "CODE").map((u) => u.text), ["code review"]);
+  assert.deepEqual(matchLabels(uses, "re").map((u) => u.text), ["code review", "rest"]);
+  assert.deepEqual(matchLabels(uses, "nothing"), []);
+  assert.equal(matchLabels(uses, "", 2).length, 2);
 });

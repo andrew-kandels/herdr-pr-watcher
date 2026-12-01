@@ -336,3 +336,27 @@ export function splitTracked(refs, trackedKeys) {
   for (const ref of refs) (trackedKeys.has(ref.key) ? already : fresh).push(ref);
   return { fresh, already };
 }
+
+// The labels already used on tracked pull requests: one per text (ignoring case), most used first, with the
+// color it is used with most often.
+export function labelUses(items) {
+  const byText = new Map();
+  for (const item of items ?? []) {
+    for (const label of item.labels ?? []) {
+      const key = label.text.toLowerCase();
+      const entry = byText.get(key) ?? { text: label.text, count: 0, colors: new Map() };
+      entry.count += 1;
+      entry.colors.set(label.color, (entry.colors.get(label.color) ?? 0) + 1);
+      byText.set(key, entry);
+    }
+  }
+  return [...byText.values()]
+    .sort((a, b) => b.count - a.count || a.text.toLowerCase().localeCompare(b.text.toLowerCase()))
+    .map((e) => ({ text: e.text, color: [...e.colors].sort((x, y) => y[1] - x[1])[0][0] }));
+}
+
+// The uses that match what is typed (any part of the text, ignoring case); everything when nothing is typed.
+export function matchLabels(uses, query, limit = 6) {
+  const q = cleanLabelText(query).toLowerCase();
+  return (uses ?? []).filter((u) => !q || u.text.toLowerCase().includes(q)).slice(0, limit);
+}

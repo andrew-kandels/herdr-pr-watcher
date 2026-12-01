@@ -6,7 +6,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome, props, shared, setShared, openOverlay, closeOverlay } from "herdr";
 import * as fs from "fs/promises";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, parsePrRefs, splitTracked, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel } from "./logic.js";
+import { dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, parsePrRefs, splitTracked, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel, labelUses, matchLabels } from "./logic.js";
 import { AGENTS, agentStatus, enable, disable } from "./agents.js";
 
 const MOD = "pr-watch";
@@ -336,10 +336,18 @@ export default class PrWatch extends View {
 
   // Right-click on a row: a small menu with "Add label…" (an overlay of this mod).
   openRowMenu(item) {
-    openOverlay({ mod: MOD, kind: "popup", width: 170, height: 44, at: "pointer", props: { menu: true, key: item.key, title: `${item.repo} #${item.number}` } });
+    openOverlay({ mod: MOD, kind: "popup", width: 170, height: 44, at: "pointer", props: { menu: true, key: item.key, title: `${item.repo} #${item.number}`, known: labelUses(this.items) } });
   }
 
   // The label form's Add: passes the label to the panel, which stores it (see applyLabel).
+  // A label already used elsewhere: fills the form with its text and color. Add still needs a click.
+  pickLabel(use, cx) {
+    this.labelText = use.text;
+    this.labelColor = use.color;
+    this.labelField.set_value(use.text);
+    cx.notify();
+  }
+
   submitLabel() {
     const text = cleanLabelText(this.labelText);
     if (!text) return;
@@ -485,7 +493,7 @@ function rowMenu(p, t) {
     .child(h_flex().id("pr-watch-menu-add-label").h(32).px(10).rounded(6).items_center().cursor_pointer().hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => {
         closeOverlay(p.overlayProps.overlay);
-        openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 236, props: { label: true, key: p.overlayProps.key, title: p.overlayProps.title } });
+        openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 312, props: { label: true, key: p.overlayProps.key, title: p.overlayProps.title, known: p.overlayProps.known } });
       })
       .child("Add label…"));
 }
@@ -493,6 +501,7 @@ function rowMenu(p, t) {
 // The form that asks for a label and a color (an overlay of this mod). Add hands the label to the panel.
 function labelDialog(p, t) {
   const text = p.labelText;
+  const matches = matchLabels(p.overlayProps.known ?? [], text);
   return v_flex().id("pr-watch-label").size_full().p(14).gap(10).bg(t.popover).rounded(8).border_1().border_color(t.border).text_size(13).text_color(t.foreground)
     .child(v_flex().gap(2)
       .child(div().font_semibold().child("Add label"))
@@ -500,6 +509,12 @@ function labelDialog(p, t) {
     .child(h_flex().h(30).px(8).gap(6).items_center().rounded(6).border_1().border_color(t.border)
       .child(Input.new(p.labelField).h_full().flex_1().min_w(0).text_size(12.5).text_color(t.foreground))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(`${text.length}/${LABEL_MAX}`)))
+    .when(matches.length > 0, (el) => el.child(v_flex().gap(4)
+      .child(div().text_size(11).text_color(t.dim).child(text ? "Matching labels" : "Labels you already use"))
+      .child(h_flex().flex_wrap().gap(4).children(matches.map((use, i) => h_flex().id(`pr-watch-use-${i}`).h(20).px(8).items_center().rounded(10)
+        .border_1().border_color(colorHex(use.color)).text_size(11).text_color(t.foreground).cursor_pointer().hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => p.pickLabel(use, cx))
+        .child(use.text))))))
     .child(h_flex().h(22).items_center().gap(8)
       .child(div().text_size(11).text_color(t.dim).child("Preview"))
       .child(h_flex().h(18).px(7).items_center().rounded(9).bg(colorHex(p.labelColor)).text_size(11).text_color("#ffffff").child(text || "label")))
