@@ -66,15 +66,12 @@ Labels are short notes you attach to a pull request, such as "needs review" or "
 *Adding a label. Labels you already use are offered as you type.*
 
 - **Add:** right-click a row and choose "Add label…". A form asks for the label text and a color.
-  - The text can be up to 20 characters. The form shows a counter and stops accepting more characters.
   - Choose one of seven colors: red, orange, yellow, green, blue, purple or gray. A live preview shows the result.
-  - **Reuse a label:** the form lists labels you already use on other pull requests. With nothing typed it shows the most-used ones; as you type it narrows to the matches. Click one and it is added straight away, with its color. If this pull request already has that label, the panel says so instead.
+  - **Reuse a label:** the form lists labels you already use on other pull requests. With nothing typed it shows the most-used ones; as you type it narrows to the matches. Click one and it is added straight away, with its color.
   - Add looks dimmed until there is text, and does nothing while the text is empty. Pressing Enter in the text field also adds the label.
   - Spaces are collapsed and trimmed when the label is saved.
 - **Show:** labels appear on a third line under the pull request's title and details, as colored rounded boxes.
 - **Remove:** hover a label and click the × on its left.
-- **Duplicates:** a label with the same text as one already on the pull request (ignoring case) is not added twice. The panel says so.
-- **Storage:** labels are saved in the panel's local storage, on this computer only. They are never sent to GitHub, and removing a pull request from the panel removes its labels too.
 
 ## The dot
 
