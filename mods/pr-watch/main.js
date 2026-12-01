@@ -6,7 +6,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome, props, shared, setShared, openOverlay, closeOverlay } from "herdr";
 import * as fs from "fs/promises";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel } from "./logic.js";
+import { dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, parsePrRefs, splitTracked, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel } from "./logic.js";
 import { AGENTS, agentStatus, enable, disable } from "./agents.js";
 
 const MOD = "pr-watch";
@@ -283,18 +283,42 @@ export default class PrWatch extends View {
     });
   }
 
+  // Adds every pull request in the field. One already tracked is recognized and not added again.
   add(cx) {
-    const ref = parsePrRef(this.field.value());
-    if (!ref) { this.notice = "Not a pull request: paste https://github.com/owner/repo/pull/123 or owner/repo#123"; cx.notify(); return; }
-    if (this.items.some((i) => i.key === ref.key)) { this.notice = `${ref.repo} #${ref.number} is already tracked`; cx.notify(); return; }
-    this.adding = true; this.notice = null; this.info = null; cx.notify();
+    const { refs, invalid } = parsePrRefs(this.field.value());
+    if (refs.length === 0) {
+      this.notice = invalid.length ? `Not pull requests: ${invalid.slice(0, 3).join(", ")}` : "Paste a pull request URL, or owner/repo#123";
+      this.info = null;
+      cx.notify();
+      return;
+    }
+    const { fresh, already } = splitTracked(refs, new Set(this.items.map((i) => i.key)));
+    this.notice = null;
+    this.info = null;
+    if (fresh.length === 0) {
+      this.info = already.length === 1 ? `${already[0].repo} #${already[0].number} is already tracked` : `${already.length} already tracked, nothing new to add`;
+      if (invalid.length === 0) this.field.set_value("");
+      cx.notify();
+      return;
+    }
+    this.adding = true;
+    cx.notify();
     cx.spawn(async (cx) => {
-      try {
-        if (await this.track(ref)) this.field.set_value("");
-      } catch (e) {
-        this.notice = authFailure(e) ? SIGN_IN : message(e);
-        if (authFailure(e)) this.needSignIn(cx);
+      let added = 0;
+      let signIn = false;
+      const failures = [];
+      for (const ref of fresh) {
+        try { if (await this.track(ref)) added++; }
+        catch (e) { failures.push(e); if (authFailure(e)) signIn = true; }
       }
+      const parts = [];
+      if (added) parts.push(`Added ${added} pull request${added === 1 ? "" : "s"}`);
+      if (already.length) parts.push(`${already.length} already tracked`);
+      if (invalid.length) parts.push(`${invalid.length} not a pull request${invalid.length === 1 ? "" : "s"}`);
+      this.info = parts.length ? parts.join(" · ") : null;
+      if (signIn) { this.notice = SIGN_IN; this.needSignIn(cx); }
+      else if (failures.length) this.notice = `Could not add ${failures.length} of ${fresh.length}: ${message(failures[0])}`;
+      if (failures.length === 0 && invalid.length === 0) this.field.set_value("");
       this.adding = false;
       saveItems(this.items);
       cx.notify();

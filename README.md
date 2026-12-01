@@ -30,7 +30,9 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 
 ## Use
 
-- Paste a pull request URL (`https://github.com/owner/repo/pull/123`) or `owner/repo#123` in the field and press Enter. Duplicates are ignored.
+- Paste a pull request URL (`https://github.com/owner/repo/pull/123`) or `owner/repo#123` in the field and press Enter.
+- **Several at once:** paste a list. URLs and `owner/repo#123` can be separated by spaces, new lines or commas, or run together. Enter adds them all. The panel reports how many were added, and anything that was not a pull request is listed.
+- **Already tracked:** a pull request that is already in the panel is recognized and not added again. The panel says which one it was.
 - Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
 - Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
 - Click a row: it opens on GitHub and the dot goes gray.

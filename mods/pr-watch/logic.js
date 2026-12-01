@@ -311,3 +311,28 @@ export function addLabel(labels, { text, color }) {
 }
 
 export const removeLabel = (labels, index) => (labels ?? []).filter((_, i) => i !== index);
+
+// A pull request URL, including any path, query or #fragment after the number (for example /files).
+const PR_URL_IN_TEXT = /https?:\/\/(?:www\.)?github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+(?:[/?#][\w./?#=&%-]*)?/gi;
+
+// Every pull request in a paste: URLs and owner/repo#n, separated by spaces, new lines or commas, or run
+// together. Returns the unique references in order, and the pieces that were not pull requests.
+export function parsePrRefs(text) {
+  const spaced = String(text ?? "").replace(PR_URL_IN_TEXT, (url) => ` ${url} `);
+  const refs = [];
+  const invalid = [];
+  for (const token of spaced.split(/[\s,]+/).filter(Boolean)) {
+    const ref = parsePrRef(token);
+    if (!ref) invalid.push(token);
+    else if (!refs.some((r) => r.key === ref.key)) refs.push(ref);
+  }
+  return { refs, invalid };
+}
+
+// Splits the references in a paste into the new ones and the ones already tracked (by key).
+export function splitTracked(refs, trackedKeys) {
+  const fresh = [];
+  const already = [];
+  for (const ref of refs) (trackedKeys.has(ref.key) ? already : fresh).push(ref);
+  return { fresh, already };
+}

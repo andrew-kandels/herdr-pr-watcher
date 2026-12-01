@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -272,4 +272,33 @@ test("removeLabel drops only the label at that index, and colorHex falls back", 
   assert.deepEqual(removeLabel(undefined, 0), []);
   assert.equal(colorHex("blue"), LABEL_COLORS.find((c) => c.id === "blue").hex);
   assert.equal(colorHex("nope"), LABEL_COLORS[0].hex);
+});
+
+test("parsePrRefs reads a list of URLs, separated by new lines, spaces or commas, or run together", () => {
+  const paste = [
+    "https://github.com/acme/web-app/pull/784",
+    "https://github.com/acme/web-app/pull/790",
+    "https://github.com/acme/web-app/pull/793",
+    "https://github.com/acme/web-app/pull/794",
+  ].join("\n");
+  assert.deepEqual(parsePrRefs(paste).refs.map((r) => r.number), [784, 790, 793, 794]);
+  assert.deepEqual(parsePrRefs(paste.replaceAll("\n", " ")).refs.map((r) => r.number), [784, 790, 793, 794]);
+  assert.deepEqual(parsePrRefs(paste.replaceAll("\n", ",  ")).refs.map((r) => r.number), [784, 790, 793, 794]);
+  assert.deepEqual(parsePrRefs(paste.replaceAll("\n", "")).refs.map((r) => r.number), [784, 790, 793, 794]);
+  assert.deepEqual(parsePrRefs("acme/widgets#1 https://github.com/acme/widgets/pull/2/files\nacme/widgets#3").refs.map((r) => r.number), [1, 2, 3]);
+});
+
+test("parsePrRefs drops duplicates, and reports what was not a pull request", () => {
+  const { refs, invalid } = parsePrRefs("https://github.com/a/b/pull/5 a/b#5 https://github.com/a/b/issues/9 hello");
+  assert.deepEqual(refs.map((r) => r.key), ["a/b#5"]);
+  assert.deepEqual(invalid, ["https://github.com/a/b/issues/9", "hello"]);
+  assert.deepEqual(parsePrRefs("  \n ").refs, []);
+});
+
+test("splitTracked separates pull requests that are already tracked, so they are not added twice", () => {
+  const { refs } = parsePrRefs("acme/widgets#1 acme/widgets#2 https://github.com/Acme/Widgets/pull/1");
+  const { fresh, already } = splitTracked(refs, new Set(["acme/widgets#1"]));
+  assert.deepEqual(fresh.map((r) => r.key), ["acme/widgets#2"]);
+  assert.deepEqual(already.map((r) => r.key), ["acme/widgets#1"]);
+  assert.deepEqual(splitTracked(refs, new Set()).fresh.length, 2);
 });
