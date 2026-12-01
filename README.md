@@ -36,8 +36,6 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 ## Install
 
 1. Requirements: [`gh`](https://cli.github.com), signed in (`gh auth status`). Node.js is needed for the tests and for auto-add.
-
-   If `gh` is not signed in, the panel shows "Sign in to GitHub: run `gh auth login` in a terminal" under the URL field, and a toast asks you to sign in. Run `gh auth login`, then press ⟳. The message clears once a GitHub call works again.
 2. Copy `mods/pr-watch/` into `~/.config/herdr-app/mods/pr-watch/`. The run-time files are `main.js`, `logic.js`, `github.js`, `agents.js`, `mod.json`, `package.json`, the `capture/` folder (`record.mjs`, `queue.mjs`, `opencode-plugin.js`), and the `icons/` folder.
 3. Add a column for the panel to your layout. Herdr does not add it for you, so give the mod a block with a fixed id. In your layout file (`~/.config/herdr-app/layouts/<name>.json`), add a child to the root row:
 
