@@ -35,9 +35,23 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 - Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
 - Click a row: it opens on GitHub and the dot goes gray.
 - Click the checkbox on the right: stops tracking that pull request. Nothing changes on GitHub.
-- **Labels:** right-click a row and choose "Add label…". Type up to 20 characters, pick one of seven colors, and press Add. Labels show on a third line under the row, as colored boxes. To remove one, hover it and click the × on its left. Labels are stored on this computer only and never change anything on GitHub.
+- **Labels:** see [Labels](#labels).
 - The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
 - The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
+
+## Labels
+
+Labels are short notes you attach to a pull request, such as "needs review" or "waiting on design". They are for your own use in the panel.
+
+- **Add:** right-click a row and choose "Add label…". A form asks for the label text and a color.
+  - The text can be up to 20 characters. The form shows a counter and stops accepting more characters.
+  - Choose one of seven colors: red, orange, yellow, green, blue, purple or gray. A live preview shows the result.
+  - Add looks dimmed until there is text, and does nothing while the text is empty. Pressing Enter in the text field also adds the label.
+  - Spaces are collapsed and trimmed when the label is saved.
+- **Show:** labels appear on a third line under the pull request's title and details, as colored rounded boxes.
+- **Remove:** hover a label and click the × on its left.
+- **Duplicates:** a label with the same text as one already on the pull request (ignoring case) is not added twice. The panel says so.
+- **Storage:** labels are saved in the panel's local storage, on this computer only. They are never sent to GitHub, and removing a pull request from the panel removes its labels too.
 
 ## The dot
 
