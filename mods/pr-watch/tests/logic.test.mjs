@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -249,4 +249,27 @@ test("ghProblem: exit code 4 or a sign-in hint means the person must sign in", (
   assert.deepEqual(ghProblem(1, "Could not resolve to a Repository with the name 'a/b'."), { auth: false, message: "Could not resolve to a Repository with the name 'a/b'." });
   assert.deepEqual(ghProblem(2, ""), { auth: false, message: "gh exited with code 2" });
   assert.match(SIGN_IN, /gh auth login/);
+});
+
+test("cleanLabelText trims, collapses spaces and keeps at most 20 characters", () => {
+  assert.equal(cleanLabelText("  needs   review  "), "needs review");
+  assert.equal(cleanLabelText("a".repeat(30)).length, LABEL_MAX);
+  assert.equal(cleanLabelText("   "), "");
+  assert.equal(cleanLabelText(undefined), "");
+});
+
+test("addLabel adds a label, rejects empty text, and rejects a duplicate ignoring case", () => {
+  const first = addLabel([], { text: "Blocked", color: "red" });
+  assert.deepEqual(first, { labels: [{ text: "Blocked", color: "red" }], added: true });
+  assert.deepEqual(addLabel(first.labels, { text: "blocked", color: "blue" }), { labels: first.labels, added: false, reason: "exists" });
+  assert.deepEqual(addLabel([], { text: "  ", color: "red" }), { labels: [], added: false, reason: "empty" });
+  assert.equal(addLabel([], { text: "x", color: "nope" }).labels[0].color, LABEL_COLORS[0].id);
+  assert.equal(addLabel([], { text: "y".repeat(25), color: "blue" }).labels[0].text.length, LABEL_MAX);
+});
+
+test("removeLabel drops only the label at that index, and colorHex falls back", () => {
+  assert.deepEqual(removeLabel([{ text: "a" }, { text: "b" }, { text: "c" }], 1), [{ text: "a" }, { text: "c" }]);
+  assert.deepEqual(removeLabel(undefined, 0), []);
+  assert.equal(colorHex("blue"), LABEL_COLORS.find((c) => c.id === "blue").hex);
+  assert.equal(colorHex("nope"), LABEL_COLORS[0].hex);
 });

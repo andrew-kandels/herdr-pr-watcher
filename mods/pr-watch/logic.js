@@ -284,3 +284,30 @@ export function ghProblem(code, stderr = "") {
   if (code === 4 || /gh auth login|GH_TOKEN/.test(stderr)) return { auth: true, message: SIGN_IN };
   return { auth: false, message: String(stderr).trim() || `gh exited with code ${code}` };
 }
+
+// Labels on a pull request: up to LABEL_MAX characters, one of a few colors.
+export const LABEL_MAX = 20;
+export const LABEL_COLORS = [
+  { id: "red", hex: "#e5534b" },
+  { id: "orange", hex: "#f08a24" },
+  { id: "yellow", hex: "#c69026" },
+  { id: "green", hex: "#2da44e" },
+  { id: "blue", hex: "#388bfd" },
+  { id: "purple", hex: "#8957e5" },
+  { id: "gray", hex: "#6e7681" },
+];
+export const colorHex = (id) => LABEL_COLORS.find((c) => c.id === id)?.hex ?? LABEL_COLORS[0].hex;
+
+// The text as it is saved: spaces collapsed and trimmed, at most LABEL_MAX characters.
+export const cleanLabelText = (text) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, LABEL_MAX);
+
+// Adds a label unless its text is empty or already on the pull request (ignoring case).
+export function addLabel(labels, { text, color }) {
+  const list = labels ?? [];
+  const clean = cleanLabelText(text);
+  if (!clean) return { labels: list, added: false, reason: "empty" };
+  if (list.some((l) => l.text.toLowerCase() === clean.toLowerCase())) return { labels: list, added: false, reason: "exists" };
+  return { labels: [...list, { text: clean, color: LABEL_COLORS.some((c) => c.id === color) ? color : LABEL_COLORS[0].id }], added: true };
+}
+
+export const removeLabel = (labels, index) => (labels ?? []).filter((_, i) => i !== index);

@@ -3,10 +3,10 @@
 // opens it on GitHub and clears the dot; the checkbox stops tracking it.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome } from "herdr";
+import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome, props, shared, setShared, openOverlay, closeOverlay } from "herdr";
 import * as fs from "fs/promises";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, SIGN_IN } from "./logic.js";
+import { parsePrRef, dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel } from "./logic.js";
 import { AGENTS, agentStatus, enable, disable } from "./agents.js";
 
 const MOD = "pr-watch";
@@ -40,6 +40,7 @@ function saveItems(items) {
 }
 const storedViewer = () => { try { return localStorage.getItem(VIEWER_KEY); } catch { return null; } };
 const AUTO_OPEN_KEY = "pr-watch.autoOpen";
+const LABEL_SHARED = "pr-watch.labelAdd";  // written by the label form (an overlay) and read by the panel
 const storedAutoOpen = () => { try { return localStorage.getItem(AUTO_OPEN_KEY) === "1"; } catch { return false; } };
 
 function dotColor(t, color) {
@@ -52,6 +53,25 @@ function dotColor(t, color) {
 
 export default class PrWatch extends View {
   init(_props, cx) {
+    // The right-click menu and the label form are overlays of this mod: they only draw, and do nothing else.
+    const overlay = props();
+    if (overlay?.menu || overlay?.label) {
+      this.overlayMode = overlay.menu ? "menu" : "label";
+      this.overlayProps = overlay;
+      this.labelField = InputState.new({ placeholder: "Label" });
+      this.labelText = "";
+      this.labelColor = LABEL_COLORS[0].id;
+      this.labelField.on("change", (_e, cx) => {
+        const raw = this.labelField.value();
+        const cut = raw.slice(0, LABEL_MAX);
+        if (cut !== raw) this.labelField.set_value(cut);
+        this.labelText = cut;
+        cx.notify();
+      });
+      this.labelField.on("submit", (_e, cx) => this.submitLabel(cx));
+      cx.timer.after(60, () => this.labelField.focus());
+      return;
+    }
     this.field = InputState.new({ placeholder: "Paste a pull request URL" });
     this.field.on("submit", (_e, cx) => this.add(cx));
     this.items = loadItems();
@@ -66,6 +86,8 @@ export default class PrWatch extends View {
     this.lastPoll = 0;
     this.shown = false;
     this.blockId = null;
+    this.labelAt = shared(LABEL_SHARED)?.at ?? null;
+    this.hoverLabel = null;
     this.info = null;
     this.autoStatus = {};
     this.autoOpen = storedAutoOpen();
@@ -288,6 +310,33 @@ export default class PrWatch extends View {
     cx.notify();
   }
 
+  // Right-click on a row: a small menu with "Add label…" (an overlay of this mod).
+  openRowMenu(item) {
+    openOverlay({ mod: MOD, kind: "popup", width: 170, height: 44, at: "pointer", props: { menu: true, key: item.key, title: `${item.repo} #${item.number}` } });
+  }
+
+  // The label form's Add: passes the label to the panel, which stores it (see applyLabel).
+  submitLabel() {
+    const text = cleanLabelText(this.labelText);
+    if (!text) return;
+    setShared(LABEL_SHARED, { key: this.overlayProps.key, text, color: this.labelColor, at: Date.now() });
+    closeOverlay(this.overlayProps.overlay);
+  }
+
+  applyLabel(request) {
+    const item = this.items.find((i) => i.key === request.key);
+    if (!item) return;
+    const r = addLabel(item.labels, { text: request.text, color: request.color });
+    if (r.added) { item.labels = r.labels; saveItems(this.items); }
+    else if (r.reason === "exists") this.notice = `"${request.text}" is already on ${item.repo} #${item.number}`;
+  }
+
+  dropLabel(item, index, cx) {
+    item.labels = removeLabel(item.labels, index);
+    saveItems(this.items);
+    cx.notify();
+  }
+
   stop(item, cx) {
     this.items = this.items.filter((i) => i.key !== item.key);
     saveItems(this.items);
@@ -296,6 +345,10 @@ export default class PrWatch extends View {
 
   render(cx) {
     const t = theme();
+    if (this.overlayMode === "menu") return rowMenu(this, t);
+    if (this.overlayMode === "label") return labelDialog(this, t);
+    const request = shared(LABEL_SHARED);
+    if (request && request.at !== this.labelAt) { this.labelAt = request.at; this.applyLabel(request); }
     const rows = groupRows(this.items);
     const failing = this.items.filter((i) => i.error);
     return v_flex().id("pr-watch").size_full().min_h(0).overflow_hidden().rounded(10).border_1().border_color(t.border).bg(t.background).text_color(t.foreground).text_size(13)
@@ -366,7 +419,9 @@ function row(p, t, item) {
   const mine = Boolean(p.viewer) && s.author.toLowerCase() === p.viewer.toLowerCase();
   const attention = color === "red" || color === "orange" || color === "green";
   const chipColor = s.state === "MERGED" ? MERGED : s.reviewDecision === "CHANGES_REQUESTED" ? ORANGE : s.reviewDecision === "APPROVED" ? t.ansi2 : t.dim;
-  return h_flex().id(`pr-watch-row-${item.key}`).px(6).gap(4).items_center().rounded(7).hover((st) => st.bg(t.hover))
+  return v_flex().id(`pr-watch-row-${item.key}`).px(6).rounded(7).hover((st) => st.bg(t.hover))
+    .on_mouse_down("right", (_e) => p.openRowMenu(item))
+    .child(h_flex().gap(4).items_center()
     .child(h_flex().id(`pr-watch-open-${item.key}`).flex_1().min_w(0).px(4).py(6).gap(9).items_center().rounded(7).cursor_pointer()
       .tooltip(prUrl(item.ref))
       .on_click((_e, cx) => p.open(item, cx))
@@ -383,5 +438,54 @@ function row(p, t, item) {
       .text_size(10).text_color(t.accent).cursor_pointer()
       .tooltip("Stop tracking")
       .on_click((_e, cx) => p.stop(item, cx))
-      .child("✓"));
+      .child("✓")))
+    .when((item.labels ?? []).length > 0, (el) => el.child(labelLine(p, item)));
+}
+
+// The third line of a row: the labels as colored boxes. Hover one to show its × (on its left) to remove it.
+function labelLine(p, item) {
+  return h_flex().flex_wrap().gap(4).pl(17).pb(6).children((item.labels ?? []).map((label, i) => labelChipRow(p, item, label, i)));
+}
+
+function labelChipRow(p, item, label, index) {
+  const id = `pr-watch-label-${item.key}-${index}`;
+  return h_flex().id(id).h(18).px(7).gap(4).items_center().rounded(9).flex_none().bg(colorHex(label.color)).text_size(11).text_color("#ffffff")
+    .on_hover((over, cx) => { if (over) p.hoverLabel = id; else if (p.hoverLabel === id) p.hoverLabel = null; cx.notify(); })
+    .when(p.hoverLabel === id, (el) => el.child(div().id(`${id}-remove`).cursor_pointer().font_semibold().on_click((_e, cx) => p.dropLabel(item, index, cx)).child("×")))
+    .child(label.text);
+}
+
+// The right-click menu on a pull request row (an overlay of this mod).
+function rowMenu(p, t) {
+  return v_flex().id("pr-watch-menu").w_full().h_full().p(4).bg(t.popover).rounded(8).border_1().border_color(t.border).text_size(12.8)
+    .child(h_flex().id("pr-watch-menu-add-label").h(32).px(10).rounded(6).items_center().cursor_pointer().hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => {
+        closeOverlay(p.overlayProps.overlay);
+        openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 236, props: { label: true, key: p.overlayProps.key, title: p.overlayProps.title } });
+      })
+      .child("Add label…"));
+}
+
+// The form that asks for a label and a color (an overlay of this mod). Add hands the label to the panel.
+function labelDialog(p, t) {
+  const text = p.labelText;
+  return v_flex().id("pr-watch-label").size_full().p(14).gap(10).bg(t.popover).rounded(8).border_1().border_color(t.border).text_size(13).text_color(t.foreground)
+    .child(v_flex().gap(2)
+      .child(div().font_semibold().child("Add label"))
+      .child(div().text_size(11.5).text_color(t.dim).child(p.overlayProps.title)))
+    .child(h_flex().h(30).px(8).gap(6).items_center().rounded(6).border_1().border_color(t.border)
+      .child(Input.new(p.labelField).h_full().flex_1().min_w(0).text_size(12.5).text_color(t.foreground))
+      .child(div().flex_none().text_size(11).text_color(t.dim).child(`${text.length}/${LABEL_MAX}`)))
+    .child(h_flex().h(22).items_center().gap(8)
+      .child(div().text_size(11).text_color(t.dim).child("Preview"))
+      .child(h_flex().h(18).px(7).items_center().rounded(9).bg(colorHex(p.labelColor)).text_size(11).text_color("#ffffff").child(text || "label")))
+    .child(h_flex().gap(6).children(LABEL_COLORS.map((c) => div().id(`pr-watch-color-${c.id}`).size(22).rounded(6).bg(c.hex).cursor_pointer()
+      .border_1().border_color(p.labelColor === c.id ? t.foreground : c.hex)
+      .on_click((_e, cx) => { p.labelColor = c.id; cx.notify(); }))))
+    .child(h_flex().flex_1().items_end().justify_end().gap(8)
+      .child(div().id("pr-watch-label-cancel").h(28).px(12).flex().items_center().rounded(6).border_1().border_color(t.border).cursor_pointer().hover((s) => s.bg(t.hover))
+        .on_click((_e) => closeOverlay(p.overlayProps.overlay)).child("Cancel"))
+      .child(div().id("pr-watch-label-add").h(28).px(12).flex().items_center().rounded(6).bg(t.accent).text_color(t.accent_foreground).cursor_pointer()
+        .when(!text.trim(), (el) => el.opacity(0.5))
+        .on_click((_e, cx) => p.submitLabel(cx)).child("Add")));
 }
