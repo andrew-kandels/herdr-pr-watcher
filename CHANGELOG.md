@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to PR Watcher are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Each version is tagged in git as `v<version>`.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-02
+
+### Added
+
+- **Clear dot:** the right-click menu on a row has a "Clear dot" item. It makes the row's current state the baseline, so the dot goes gray without opening the pull request on GitHub.
+
+### Changed
+
+- **Your own activity is ignored:** your comments, reviews and review comments no longer change a row's dot. Activity from other people still does, with the same colors as before.
+- **Snapshot format is versioned:** after updating, each tracked pull request's dot goes gray once on its first refresh, while its baseline is rebuilt.
+- The README and RECIPE describe both changes.
