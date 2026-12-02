@@ -49,11 +49,23 @@ export function ciSummary(contexts) {
 
 // The snapshot of one pull request: the fields the dot and the row read. `pr` is GitHub's
 // pullRequest node (see github.js); `behind` is how many commits the base has that the branch lacks.
-export function buildSnapshot(pr, behind) {
+// Bump when the snapshot's counts change meaning: stored baselines from another version are reset once.
+export const SNAPSHOT_VERSION = 2;
+
+const isViewer = (login, viewer) => Boolean(viewer) && String(login ?? "").toLowerCase() === String(viewer).toLowerCase();
+const fromOthers = (nodes, viewer) => (nodes ?? []).filter((n) => !isViewer(n?.author?.login, viewer));
+
+// The snapshot of one pull request: the fields the dot and the row read. `pr` is GitHub's pullRequest node
+// (see github.js); `behind` is how many commits the base has that the branch lacks; `viewer` is your login.
+// Your own comments, reviews and review comments are not counted, so they never change the dot.
+export function buildSnapshot(pr, behind, viewer = "") {
   const contexts = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? [];
   const ci = ciSummary(contexts);
-  const threads = pr.reviewThreads?.nodes ?? [];
+  const threads = (pr.reviewThreads?.nodes ?? [])
+    .map((t) => fromOthers(t.comments?.nodes, viewer))
+    .filter((list) => list.length > 0);
   return {
+    v: SNAPSHOT_VERSION,
     number: pr.number,
     title: pr.title,
     url: pr.url,
@@ -65,15 +77,21 @@ export function buildSnapshot(pr, behind) {
     headOid: pr.headRefOid,
     createdAt: pr.createdAt,
     updatedAt: pr.updatedAt,
-    reviews: pr.reviews?.totalCount ?? 0,
-    threads: pr.reviewThreads?.totalCount ?? 0,
-    inline: threads.reduce((n, t) => n + (t.comments?.totalCount ?? 0), 0),
-    comments: pr.comments?.totalCount ?? 0,
+    reviews: fromOthers(pr.reviews?.nodes, viewer).length,
+    threads: threads.length,
+    inline: threads.reduce((n, list) => n + list.length, 0),
+    comments: fromOthers(pr.comments?.nodes, viewer).length,
     failed: ci.failed,
     pending: ci.pending,
     ci: ci.ci,
     behind: Number.isInteger(behind) ? behind : null,
   };
+}
+
+// The baseline to compare a new snapshot with: the stored one when it is the current version, otherwise the new
+// snapshot (so an upgrade does not compare old counts against new ones, and does not notify).
+export function baselineAfterPoll(baseline, snap) {
+  return baseline?.v === SNAPSHOT_VERSION ? baseline : snap;
 }
 
 // A GraphQL answer from `gh api graphql`: the pull request node, or a readable Error.

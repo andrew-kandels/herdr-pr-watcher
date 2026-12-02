@@ -9,9 +9,9 @@ const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
       number title url state isDraft reviewDecision createdAt updatedAt
       author { login }
       baseRefName headRefOid
-      reviews { totalCount }
-      comments { totalCount }
-      reviewThreads(first: 100) { totalCount nodes { comments(first: 100) { totalCount } } }
+      reviews(first: 100) { nodes { author { login } } }
+      comments(first: 100) { nodes { author { login } } }
+      reviewThreads(first: 100) { nodes { comments(first: 100) { nodes { author { login } } } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { totalCount nodes {
         __typename
         ... on CheckRun { name status conclusion startedAt }
@@ -49,11 +49,19 @@ async function behindBy(repo, base, headOid) {
   try { return JSON.parse(r.stdout).behind_by ?? null; } catch { return null; }
 }
 
+// Your login, looked up once per run (a failed lookup is not kept). Without it, your own activity is counted.
+let viewerLookup = null;
+export function currentViewer() {
+  if (!viewerLookup) viewerLookup = fetchViewer().catch((e) => { viewerLookup = null; throw e; });
+  return viewerLookup;
+}
+
 export async function fetchSnapshot(ref) {
   const [owner, name] = ref.repo.split("/");
   const pr = graphqlPr(await graphql(PR_QUERY, { owner, name, number: ref.number }), ref);
   const behind = pr.state === "OPEN" ? await behindBy(ref.repo, pr.baseRefName, pr.headRefOid) : null;
-  return buildSnapshot(pr, behind);
+  const viewer = await currentViewer().catch(() => "");
+  return buildSnapshot(pr, behind, viewer);
 }
 
 export async function fetchViewer() {

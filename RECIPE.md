@@ -10,7 +10,7 @@ A sidebar that snapshots GitHub pull requests and alerts you when there's activi
 - **Adding:** paste one or more pull request URLs, or `owner/repo#123`, separated by spaces, new lines or commas, and press Enter. Pull requests already tracked are not added again. The line under the field says how many were added and lists anything that was not a pull request.
 - **Opening:** clicking a row opens the pull request in the browser and makes its current state the baseline, so the dot goes gray.
 - **Stop tracking:** the × removes a row. Nothing changes on GitHub.
-- **Dots:** the baseline is what you last looked at. The dot compares the latest snapshot with it, highest priority first. Red: a CI check failed that wasn't failing before, even while others still run. Orange: new reviews, review threads, inline or conversation comments, or a review that now approves or requests changes. Green: CI finished with no failures on the same commit, or the branch fell further behind its base. Partly finished CI stays gray. Purple: merged. A closed pull request shows a dim dot. Neither purple nor dim dots notify.
+- **Dots:** the baseline is what you last looked at: when you added the pull request, when you clicked it, or when you chose "Clear dot". The dot compares the latest snapshot with it, highest priority first. Your own comments, reviews and review comments are not counted. Red: a CI check failed that wasn't failing before, even while others still run. Orange: new reviews, review threads, inline or conversation comments from other people, or a review that now approves or requests changes. Green: CI finished with no failures on the same commit, or the branch fell further behind its base. Partly finished CI stays gray. Purple: merged. A closed pull request shows a dim dot. Neither purple nor dim dots notify.
 - **Notifications:** a color change into red, orange or green sends one toast titled `PR Activity: <reason>`, with the repository, number and title in the body. Going back to gray lets the next change notify again.
 - **Labels:** right-click a row and choose "Add label…". Type up to 20 characters and pick one of seven colors: red, orange, yellow, green, blue, purple or gray. The form lists labels already used on other pull requests, most used first, and narrows them as you type. Clicking one applies it straight away. To remove a label, hover it and click the × on its left. Labels are kept in the panel only.
 - **Refreshing:** the panel checks each pull request when it is shown, then every 5 minutes while visible, and every minute while a CI check is running. Nothing is checked while it's hidden. ⟳ checks now. With no pull requests tracked, ⟳ shows a toast asking you to paste one first.
@@ -41,6 +41,7 @@ A sidebar that snapshots GitHub pull requests and alerts you when there's activi
 - `fs.readFile` and `fs.rm` from `fs/promises` did not settle inside the panel. Read with `readTextFile` and delete with `exec("rm", …)`. `fs.readdir` and `fs.mkdir` work.
 - Auto-add writes the agents' own configuration files. Each write is backed up first, and Disable removes only what Enable added. Enable records the full path to Node.js, so turn auto-add off and on again after changing Node versions.
 - Codex asks you to approve a new hook once in `/hooks`, and again if the hook changes. OpenCode loads plugins when its server starts, so restart it after enabling. A Herdr update can rewrite Herdr's own `hooks.json`; if the Codex row shows Off afterwards, click Enable again.
+- After an update that changes the snapshot format, each dot goes gray once on its first refresh, because the stored baseline is rebuilt.
 - Review and comment counts read the first 100 review threads. CI checks read the first 100 on the latest commit. Larger pull requests can under-count.
 - Branch freshness comes from GitHub's compare call. If that call fails, the branch counts as not behind.
 - `herdr-app check` does not reach `gh` and does not click anything. Test a real pull request and the buttons in a running window.
@@ -51,6 +52,7 @@ A sidebar that snapshots GitHub pull requests and alerts you when there's activi
 - Pasting a real pull request adds a row with a gray dot. Clicking the row opens it and clears the dot.
 - The × stops tracking that pull request, and nothing changes on GitHub.
 - Right-click → "Add label…" adds a label with the chosen color. The × on a label removes it. Clicking a suggested label applies it straight away.
+- Right-click → "Clear dot" makes the current state the baseline, so the dot goes gray without opening GitHub.
 - ⚙ opens the auto-add section. Enable writes a backup and the hook, Disable restores the file, and a real `gh pr create` by an enabled agent adds its pull request once.
 - `ctrl-shift-m` shows and hides the panel, and the palette lists "Show or hide PR Watcher".
 - With `gh` signed out, the panel shows the sign-in note and the toast appears once.

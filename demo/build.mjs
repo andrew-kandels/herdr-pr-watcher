@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join, dirname, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, execFileSync } from "node:child_process";
-import { dotFor, LABEL_COLORS } from "../mods/pr-watch/logic.js";
+import { dotFor, LABEL_COLORS, SNAPSHOT_VERSION } from "../mods/pr-watch/logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MOD = resolve(here, "..", "mods", "pr-watch");
@@ -51,6 +51,7 @@ function baselineFor(dot, latest, override) {
 // One scene item to the panel's stored item and its snapshot. Throws when the dot would not come out right.
 export function buildItem(raw) {
   const latest = {
+    v: SNAPSHOT_VERSION,
     number: raw.number,
     title: raw.title,
     url: `https://github.com/${raw.repo}/pull/${raw.number}`,

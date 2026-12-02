@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked, labelUses, matchLabels,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, buildSnapshot as snapshotOf, baselineAfterPoll, SNAPSHOT_VERSION, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked, labelUses, matchLabels,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -63,14 +63,14 @@ test("ciSummary reads commit status contexts as well as check runs", () => {
 });
 
 test("buildSnapshot turns the GraphQL node into the fields the dot reads", () => {
-  const s = buildSnapshot(graphqlPr({ data: { repository: { pullRequest: fixture } } }, { repo: "acme/widgets", number: 42 }), 2);
+  const s = buildSnapshot(graphqlPr({ data: { repository: { pullRequest: fixture } } }, { repo: "acme/widgets", number: 42 }), 2, "akandels");
   assert.equal(s.author, "jonas");
   assert.equal(s.base, "main");
   assert.equal(s.headOid, "abc123");
   assert.equal(s.reviews, 1);
   assert.equal(s.threads, 1);
-  assert.equal(s.inline, 3);
-  assert.equal(s.comments, 2);
+  assert.equal(s.inline, 2);
+  assert.equal(s.comments, 1);
   assert.deepEqual(s.failed, []);
   assert.equal(s.pending, 2);
   assert.equal(s.ci, "running");
@@ -321,4 +321,31 @@ test("matchLabels keeps the uses that contain what is typed, and everything when
   assert.deepEqual(matchLabels(uses, "re").map((u) => u.text), ["code review", "rest"]);
   assert.deepEqual(matchLabels(uses, "nothing"), []);
   assert.equal(matchLabels(uses, "", 2).length, 2);
+});
+
+test("your own comments, reviews and review comments do not change the dot", () => {
+  const base = { number: 7, title: "t", url: "u", state: "OPEN", isDraft: false, reviewDecision: null, author: "lee", base: "main", headOid: "h1", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-29T00:00:00Z", commits: { nodes: [] } };
+  const before = snapshotOf({ ...base, reviews: { nodes: [] }, comments: { nodes: [] }, reviewThreads: { nodes: [] } }, 0, "akandels");
+  const after = snapshotOf({
+    ...base,
+    reviews: { nodes: [{ author: { login: "akandels" } }] },
+    comments: { nodes: [{ author: { login: "AKANDELS" } }] },
+    reviewThreads: { nodes: [{ comments: { nodes: [{ author: { login: "akandels" } }] } }] },
+  }, 0, "akandels");
+  assert.equal(after.reviews + after.comments + after.threads + after.inline, 0);
+  assert.equal(dotFor(before, after), "gray");
+  const others = snapshotOf({ ...base, comments: { nodes: [{ author: { login: "akandels" } }, { author: { login: "sam" } }] } }, 0, "akandels");
+  assert.equal(dotFor(before, others), "orange");
+});
+
+test("a stored baseline from an older snapshot version is replaced, not compared", () => {
+  const current = { v: SNAPSHOT_VERSION, comments: 3 };
+  const fresh = { v: SNAPSHOT_VERSION, comments: 1 };
+  assert.equal(baselineAfterPoll(current, fresh), current);
+  assert.equal(baselineAfterPoll({ comments: 3 }, fresh), fresh);
+  assert.equal(baselineAfterPoll(null, fresh), fresh);
+});
+
+test("every snapshot carries the version it was built with", () => {
+  assert.equal(snapshotOf({ number: 1, commits: { nodes: [] }, reviews: { nodes: [] }, comments: { nodes: [] }, reviewThreads: { nodes: [] } }, 0).v, SNAPSHOT_VERSION);
 });

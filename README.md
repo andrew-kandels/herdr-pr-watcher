@@ -26,6 +26,7 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 - Rows are grouped under their repository, then sorted by author, then by the newest activity. `@you` marks your own pull requests.
 - Each row shows the number, the author, its age, its status (Draft, In review, Changes requested, Approved, Merged, Closed) and, when the dot is colored, when it last had activity.
 - Click a row: it opens on GitHub and the dot goes gray.
+- Right-click a row to add a label, or to clear its dot without opening GitHub (see [Labels](#labels) and [The dot](#the-dot)).
 - Click the × on the right of a row: stops tracking that pull request. Nothing changes on GitHub.
 - **Labels:** see [Labels](#labels).
 - The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
@@ -73,12 +74,12 @@ Labels are short notes you attach to a pull request, such as "needs review" or "
 
 ## The dot
 
-The baseline is what you last looked at: the state when you added the pull request, or when you last clicked it. The dot compares the latest check with that baseline, highest priority first:
+The baseline is what you last looked at: the state when you added the pull request, when you last clicked it, or when you chose "Clear dot" from its right-click menu. The dot compares the latest check with that baseline, highest priority first. Your own comments, reviews and review comments are ignored, so they never change the dot:
 
 | Dot | Means |
 | --- | --- |
 | Red | A CI check failed that was not failing in the baseline. Shows at once, even while other checks still run. |
-| Orange | New reviews, review threads, inline code comments, or conversation comments since the baseline, or a review that now approves or requests changes. |
+| Orange | New reviews, review threads, inline code comments, or conversation comments from other people since the baseline, or a review that now approves or requests changes. |
 | Green | CI has finished with no failures (the baseline was not already finished on the same commit), or the branch is further behind its base. Partly finished CI stays gray. |
 | Gray | Nothing needs a look. |
 | Purple | Merged. Closed pull requests show a dim dot. Neither notifies. |
@@ -119,6 +120,7 @@ When an agent opens a pull request with `gh pr create`, PR Watcher can add it fo
 - Branch freshness comes from GitHub's compare call. If that call fails, the branch is shown as not behind.
 - Clicking a row opens the pull request in your browser, and the × stops tracking. Neither changes anything on GitHub.
 - Auto-add only sees `gh pr create` calls made through Claude Code, Codex or OpenCode with their hooks enabled. Pull requests created in other ways are not added.
+- After updating from an earlier version, each tracked pull request's dot goes gray once on its first refresh. The stored baseline is rebuilt, so it isn't compared against counts from before your own activity was ignored.
 
 ## Development
 

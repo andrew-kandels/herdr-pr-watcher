@@ -6,7 +6,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, layout, notify, checking, readTextFile, writeTextFile, watchFolder, exec, home, appHome, props, shared, setShared, openOverlay, closeOverlay } from "herdr";
 import * as fs from "fs/promises";
 import { fetchSnapshot, fetchViewer } from "./github.js";
-import { dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, parsePrRefs, splitTracked, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel, labelUses, matchLabels } from "./logic.js";
+import { dotFor, statusLabel, notifyStep, reasonFor, LEVEL, ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, prUrl, notificationTitle, notificationBody, parseQueueEntry, parsePrRefs, splitTracked, SIGN_IN, LABEL_COLORS, LABEL_MAX, colorHex, cleanLabelText, addLabel, removeLabel, labelUses, matchLabels, baselineAfterPoll } from "./logic.js";
 import { AGENTS, agentStatus, enable, disable } from "./agents.js";
 
 const MOD = "pr-watch";
@@ -41,6 +41,7 @@ function saveItems(items) {
 const storedViewer = () => { try { return localStorage.getItem(VIEWER_KEY); } catch { return null; } };
 const AUTO_OPEN_KEY = "pr-watch.autoOpen";
 const LABEL_SHARED = "pr-watch.labelAdd";  // written by the label form (an overlay) and read by the panel
+const CLEAR_SHARED = "pr-watch.clearDot";  // written by the right-click menu's Clear dot, read by the panel
 const storedAutoOpen = () => { try { return localStorage.getItem(AUTO_OPEN_KEY) === "1"; } catch { return false; } };
 
 function dotColor(t, color) {
@@ -87,6 +88,7 @@ export default class PrWatch extends View {
     this.shown = false;
     this.blockId = null;
     this.labelAt = shared(LABEL_SHARED)?.at ?? null;
+    this.clearAt = shared(CLEAR_SHARED)?.at ?? null;
     this.hoverLabel = null;
     this.info = null;
     this.autoStatus = {};
@@ -271,6 +273,7 @@ export default class PrWatch extends View {
   apply(item, snap) {
     item.latest = snap;
     item.error = null;
+    item.baseline = baselineAfterPoll(item.baseline, snap);
     const color = dotFor(item.baseline, snap);
     const step = notifyStep(item.notified, color);
     item.notified = step.next;
@@ -336,7 +339,7 @@ export default class PrWatch extends View {
 
   // Right-click on a row: a small menu with "Add label…" (an overlay of this mod).
   openRowMenu(item) {
-    openOverlay({ mod: MOD, kind: "popup", width: 170, height: 44, at: "pointer", props: { menu: true, key: item.key, title: `${item.repo} #${item.number}`, known: labelUses(this.items) } });
+    openOverlay({ mod: MOD, kind: "popup", width: 170, height: 76, at: "pointer", props: { menu: true, key: item.key, title: `${item.repo} #${item.number}`, known: labelUses(this.items) } });
   }
 
   // The label form's Add: passes the label to the panel, which stores it (see applyLabel).
@@ -363,6 +366,15 @@ export default class PrWatch extends View {
     else if (r.reason === "exists") this.notice = `"${request.text}" is already on ${item.repo} #${item.number}`;
   }
 
+  // Clear dot: the latest snapshot becomes the baseline, so the dot goes gray, without opening GitHub.
+  clearDot(key) {
+    const item = this.items.find((i) => i.key === key);
+    if (!item) return;
+    item.baseline = item.latest;
+    item.notified = "gray";
+    saveItems(this.items);
+  }
+
   dropLabel(item, index, cx) {
     item.labels = removeLabel(item.labels, index);
     saveItems(this.items);
@@ -381,6 +393,8 @@ export default class PrWatch extends View {
     if (this.overlayMode === "label") return labelDialog(this, t);
     const request = shared(LABEL_SHARED);
     if (request && request.at !== this.labelAt) { this.labelAt = request.at; this.applyLabel(request); }
+    const cleared = shared(CLEAR_SHARED);
+    if (cleared && cleared.at !== this.clearAt) { this.clearAt = cleared.at; this.clearDot(cleared.key); }
     const rows = groupRows(this.items);
     const failing = this.items.filter((i) => i.error);
     return v_flex().id("pr-watch").size_full().min_h(0).overflow_hidden().rounded(10).border_1().border_color(t.border).bg(t.background).text_color(t.foreground).text_size(13)
@@ -495,7 +509,13 @@ function rowMenu(p, t) {
         closeOverlay(p.overlayProps.overlay);
         openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 312, props: { label: true, key: p.overlayProps.key, title: p.overlayProps.title, known: p.overlayProps.known } });
       })
-      .child("Add label…"));
+      .child("Add label…"))
+    .child(h_flex().id("pr-watch-menu-clear-dot").h(32).px(10).rounded(6).items_center().cursor_pointer().hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => {
+        setShared(CLEAR_SHARED, { key: p.overlayProps.key, at: Date.now() });
+        closeOverlay(p.overlayProps.overlay);
+      })
+      .child("Clear dot"));
 }
 
 // The form that asks for a label and a color (an overlay of this mod). Add hands the label to the panel.
