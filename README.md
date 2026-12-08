@@ -29,7 +29,7 @@ Everything comes from the `gh` command, so there is no token to set up. Auto-add
 - Right-click a row to add a label, or to clear its dot without opening GitHub (see [Labels](#labels) and [The dot](#the-dot)).
 - Click the × on the right of a row: stops tracking that pull request. Nothing changes on GitHub.
 - **Labels:** see [Labels](#labels).
-- The header has two icons: ⚙ opens the [auto-add](#auto-add-from-agents) section, and ⟳ checks every tracked pull request now. If none are tracked yet, ⟳ shows a toast asking you to paste a pull request first.
+- The header has a ⋮ menu with three items. Settings opens the [auto-add](#auto-add-from-agents) section. Refresh checks every tracked pull request now; if none are tracked yet, it shows a toast asking you to paste a pull request first. Reset dots makes every row's current state its baseline, so all dots go gray without opening GitHub.
 - The panel checks each pull request when it is shown, then every 5 minutes while it is visible, and every minute while a CI check is running. Nothing is checked while the panel is hidden.
 
 ## Install
@@ -74,7 +74,7 @@ Labels are short notes you attach to a pull request, such as "needs review" or "
 
 ## The dot
 
-The baseline is what you last looked at: the state when you added the pull request, when you last clicked it, or when you chose "Clear dot" from its right-click menu. The dot compares the latest check with that baseline, highest priority first. Your own comments, reviews and review comments are ignored, so they never change the dot:
+The baseline is what you last looked at: the state when you added the pull request, when you last clicked it, or when you chose "Clear dot" from its right-click menu or "Reset dots" from the ⋮ menu. The dot compares the latest check with that baseline, highest priority first. Your own comments, reviews and review comments are ignored, so they never change the dot:
 
 | Dot | Means |
 | --- | --- |
@@ -100,7 +100,7 @@ A bad value falls back to its default, and the panel shows one line saying what 
 
 ## Auto-add from agents
 
-When an agent opens a pull request with `gh pr create`, PR Watcher can add it for you. The section is behind the ⚙ gear in the panel's header. The gear turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section is closed by default, and it remembers whether you left it open. It has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
+When an agent opens a pull request with `gh pr create`, PR Watcher can add it for you. The section opens from Settings in the panel's ⋮ menu. The ⋮ button turns accent-colored while any agent is On, so you can see auto-add is on while the section is closed. The section is closed by default, and it remembers whether you left it open. It has one row per agent (Claude Code, Codex, OpenCode), each showing On, Off or Not installed, with an Enable or Disable button.
 
 - **Enable** writes one hook entry into the agent's own config and backs the file up first. Claude Code gets a `PostToolUse` entry for `Bash` in `~/.claude/settings.json`. Codex gets the same in `~/.codex/hooks.json`, next to Herdr's own entry. OpenCode gets a plugin file, `~/.config/opencode/plugins/pr-watch-capture.js`.
 - **Disable** removes only the entries and the plugin file that PR Watcher added. Backups are named `*.bak-prwatch-*` next to each file.

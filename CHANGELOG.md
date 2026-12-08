@@ -4,6 +4,18 @@ All notable changes to PR Watcher are recorded here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- **Reset dots:** the header's ⋮ menu has "Reset dots". It makes every row's current state the baseline, so all dots go gray at once without opening anything on GitHub.
+
+### Changed
+
+- **Header menu:** the ⚙ and ⟳ buttons are now one ⋮ menu, with Settings, Refresh and Reset dots. The ⋮ button turns accent-colored while an agent's auto-add is on.
+- The sign-in note points to Refresh in the ⋮ menu.
+- The README and RECIPE describe the new menu, and the screenshots are retaken.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added

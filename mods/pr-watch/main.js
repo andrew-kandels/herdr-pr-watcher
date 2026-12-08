@@ -42,7 +42,11 @@ const storedViewer = () => { try { return localStorage.getItem(VIEWER_KEY); } ca
 const AUTO_OPEN_KEY = "pr-watch.autoOpen";
 const LABEL_SHARED = "pr-watch.labelAdd";  // written by the label form (an overlay) and read by the panel
 const CLEAR_SHARED = "pr-watch.clearDot";  // written by the right-click menu's Clear dot, read by the panel
+const PANEL_ACTION_SHARED = "pr-watch.panelAction";  // written by the header's ⋮ menu (an overlay), run by the panel
 const storedAutoOpen = () => { try { return localStorage.getItem(AUTO_OPEN_KEY) === "1"; } catch { return false; } };
+
+// The baseline becomes the latest snapshot, so the dot goes gray (used by open, clear dot and reset dots).
+const rebase = (item) => { item.baseline = item.latest; item.notified = "gray"; };
 
 function dotColor(t, color) {
   if (color === "red") return t.ansi1;
@@ -54,10 +58,10 @@ function dotColor(t, color) {
 
 export default class PrWatch extends View {
   init(_props, cx) {
-    // The right-click menu and the label form are overlays of this mod: they only draw, and do nothing else.
+    // The menus and the label form are overlays of this mod: they only draw, and do nothing else.
     const overlay = props();
-    if (overlay?.menu || overlay?.label) {
-      this.overlayMode = overlay.menu ? "menu" : "label";
+    if (overlay?.menu || overlay?.more || overlay?.label) {
+      this.overlayMode = overlay.menu ? "menu" : overlay.more ? "more" : "label";
       this.overlayProps = overlay;
       this.labelField = InputState.new({ placeholder: "Label" });
       this.labelText = "";
@@ -89,6 +93,7 @@ export default class PrWatch extends View {
     this.blockId = null;
     this.labelAt = shared(LABEL_SHARED)?.at ?? null;
     this.clearAt = shared(CLEAR_SHARED)?.at ?? null;
+    this.actionAt = shared(PANEL_ACTION_SHARED)?.at ?? null;
     this.hoverLabel = null;
     this.info = null;
     this.autoStatus = {};
@@ -186,7 +191,7 @@ export default class PrWatch extends View {
     cx.notify();
   }
 
-  // The gear: opens or closes the auto-add section. Opening it re-reads each agent's status.
+  // Settings in the ⋮ menu: opens or closes the auto-add section. Opening it re-reads each agent's status.
   toggleAutoSection(cx) {
     this.autoOpen = !this.autoOpen;
     try { localStorage.setItem(AUTO_OPEN_KEY, this.autoOpen ? "1" : "0"); } catch { /* not kept */ }
@@ -237,7 +242,7 @@ export default class PrWatch extends View {
     return pollDue({ now: Date.now(), last: this.lastPoll, pollMs: this.config.pollMs, ciMs: this.config.ciPollMs, ciRunning });
   }
 
-  // The refresh button: checks every tracked PR now, or says why there is nothing to check.
+  // Refresh in the ⋮ menu: checks every tracked PR now, or says why there is nothing to check.
   reload(cx) {
     if (this.items.length === 0) {
       notify({ title: "PR Watcher", body: "No pull requests to refresh yet. Paste a pull request URL first.", level: "info" });
@@ -331,10 +336,14 @@ export default class PrWatch extends View {
   // A click opens the pull request and makes its snapshot the baseline: the dot goes gray.
   open(item, cx) {
     cx.open_url(item.latest.url);
-    item.baseline = item.latest;
-    item.notified = "gray";
+    rebase(item);
     saveItems(this.items);
     cx.notify();
+  }
+
+  // The header's ⋮ menu: an overlay of this mod, placed at the pointer.
+  openMoreMenu() {
+    openOverlay({ mod: MOD, kind: "popup", width: 170, height: 108, at: "pointer", props: { more: true } });
   }
 
   // Right-click on a row: a small menu with "Add label…" (an overlay of this mod).
@@ -370,9 +379,21 @@ export default class PrWatch extends View {
   clearDot(key) {
     const item = this.items.find((i) => i.key === key);
     if (!item) return;
-    item.baseline = item.latest;
-    item.notified = "gray";
+    rebase(item);
     saveItems(this.items);
+  }
+
+  // Reset dots: every row's latest snapshot becomes its baseline, so all dots go gray. Nothing opens on GitHub.
+  resetDots() {
+    for (const item of this.items) rebase(item);
+    saveItems(this.items);
+  }
+
+  // The ⋮ menu's items: Settings, Refresh, or Reset dots.
+  runPanelAction(action, cx) {
+    if (action === "settings") this.toggleAutoSection(cx);
+    else if (action === "refresh") this.reload(cx);
+    else if (action === "reset") this.resetDots();
   }
 
   dropLabel(item, index, cx) {
@@ -390,27 +411,25 @@ export default class PrWatch extends View {
   render(cx) {
     const t = theme();
     if (this.overlayMode === "menu") return rowMenu(this, t);
+    if (this.overlayMode === "more") return moreMenu(this, t);
     if (this.overlayMode === "label") return labelDialog(this, t);
     const request = shared(LABEL_SHARED);
     if (request && request.at !== this.labelAt) { this.labelAt = request.at; this.applyLabel(request); }
     const cleared = shared(CLEAR_SHARED);
     if (cleared && cleared.at !== this.clearAt) { this.clearAt = cleared.at; this.clearDot(cleared.key); }
+    const panelAction = shared(PANEL_ACTION_SHARED);
+    if (panelAction && panelAction.at !== this.actionAt) { this.actionAt = panelAction.at; this.runPanelAction(panelAction.action, cx); }
     const rows = groupRows(this.items);
     const failing = this.items.filter((i) => i.error);
     return v_flex().id("pr-watch").size_full().min_h(0).overflow_hidden().rounded(10).border_1().border_color(t.border).bg(t.background).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("PR Watcher"))
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(this.items.length ? `${this.items.length} tracked` : ""))
-        .child(div().id("pr-watch-auto-gear").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
+        .child(div().id("pr-watch-more").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
           .text_color(Object.values(this.autoStatus ?? {}).includes("on") ? t.accent : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .tooltip(this.autoOpen ? "Hide agent auto-add" : "Agent auto-add")
-          .on_click((_e, cx) => this.toggleAutoSection(cx))
-          .child(svg("mods/pr-watch/icons/gear.svg").size(16).flex_none()))
-        .child(div().id("pr-watch-refresh").w(28).h(26).flex().items_center().justify_center().rounded(6).cursor_pointer().flex_none()
-          .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .tooltip(this.busy ? "Refreshing…" : "Refresh now")
-          .on_click((_e, cx) => this.reload(cx))
-          .child(svg("mods/pr-watch/icons/refresh.svg").size(16).flex_none())))
+          .tooltip("More")
+          .on_click((_e) => this.openMoreMenu())
+          .child(svg("mods/pr-watch/icons/ellipsis.svg").size(16).flex_none())))
       .child(h_flex().flex_none().px(12).py(8).child(h_flex().flex_1().min_w(0).h(28).px(8).items_center().rounded(6).border_1().border_color(t.border)
         .child(Input.new(this.field).h_full().flex_1().min_w(0).text_size(12).text_color(t.foreground))))
       .when(this.autoOpen, (el) => el.child(autoSection(this, t)))
@@ -499,6 +518,20 @@ function labelChipRow(p, item, label, index) {
     .on_hover((over, cx) => { if (over) p.hoverLabel = id; else if (p.hoverLabel === id) p.hoverLabel = null; cx.notify(); })
     .when(p.hoverLabel === id, (el) => el.child(div().id(`${id}-remove`).cursor_pointer().font_semibold().on_click((_e, cx) => p.dropLabel(item, index, cx)).child("×")))
     .child(label.text);
+}
+
+// The header's ⋮ menu (an overlay of this mod). Each item hands its action to the panel, which runs it.
+function moreMenu(p, t) {
+  const item = (id, label, action) => h_flex().id(id).h(32).px(10).rounded(6).items_center().cursor_pointer().hover((s) => s.bg(t.hover))
+    .on_click((_e) => {
+      setShared(PANEL_ACTION_SHARED, { action, at: Date.now() });
+      closeOverlay(p.overlayProps.overlay);
+    })
+    .child(label);
+  return v_flex().id("pr-watch-more-menu").w_full().h_full().p(4).bg(t.popover).rounded(8).border_1().border_color(t.border).text_size(12.8)
+    .child(item("pr-watch-more-settings", "Settings", "settings"))
+    .child(item("pr-watch-more-refresh", "Refresh", "refresh"))
+    .child(item("pr-watch-more-reset", "Reset dots", "reset"));
 }
 
 // The right-click menu on a pull request row (an overlay of this mod).
