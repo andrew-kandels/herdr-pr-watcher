@@ -4,6 +4,8 @@ All notable changes to PR Watcher are recorded here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Added
 
 - **Label library:** every label you add is remembered, so the label form keeps offering it after no pull request uses it. The first run starts from the labels already on your pull requests.
