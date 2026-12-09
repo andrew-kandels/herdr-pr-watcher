@@ -373,8 +373,29 @@ export function labelUses(items) {
     .map((e) => ({ text: e.text, color: [...e.colors].sort((x, y) => y[1] - x[1])[0][0] }));
 }
 
-// The uses that match what is typed (any part of the text, ignoring case); everything when nothing is typed.
-export function matchLabels(uses, query, limit = 6) {
+// The label library: every label ever added, one per text (ignoring case), with the color it was added with last.
+// It outlives the pull requests that use a label, so the pick list keeps it until it is forgotten.
+export function rememberLabel(library, { text, color }) {
+  const list = library ?? [];
+  const clean = cleanLabelText(text);
+  if (!clean) return list;
+  const entry = { text: clean, color: LABEL_COLORS.some((c) => c.id === color) ? color : LABEL_COLORS[0].id };
+  const key = clean.toLowerCase();
+  return list.some((l) => l.text.toLowerCase() === key)
+    ? list.map((l) => (l.text.toLowerCase() === key ? entry : l))
+    : [...list, entry];
+}
+
+// Removes a label from the library (ignoring case). Pull requests that already have it keep it.
+export function forgetLabel(library, text) {
+  const key = cleanLabelText(text).toLowerCase();
+  return (library ?? []).filter((l) => l.text.toLowerCase() !== key);
+}
+
+// The library entries that contain what is typed (ignoring case), or all of them when nothing is typed, A to Z.
+export function matchLabels(library, query) {
   const q = cleanLabelText(query).toLowerCase();
-  return (uses ?? []).filter((u) => !q || u.text.toLowerCase().includes(q)).slice(0, limit);
+  return (library ?? [])
+    .filter((u) => !q || u.text.toLowerCase().includes(q))
+    .sort((a, b) => a.text.toLowerCase().localeCompare(b.text.toLowerCase()));
 }

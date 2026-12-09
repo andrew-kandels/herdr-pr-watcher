@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   parsePrRef, prUrl, ciSummary, buildSnapshot, graphqlPr, statusLabel, dotFor, notifyStep, reasonFor,
-  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, buildSnapshot as snapshotOf, baselineAfterPoll, SNAPSHOT_VERSION, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked, labelUses, matchLabels,
+  ago, groupRows, parseConfig, pollDue, isShown, hostBlockId, notificationTitle, notificationBody, ghProblem, SIGN_IN, buildSnapshot as snapshotOf, baselineAfterPoll, SNAPSHOT_VERSION, LABEL_MAX, LABEL_COLORS, colorHex, cleanLabelText, addLabel, removeLabel, parsePrRefs, splitTracked, labelUses, matchLabels, rememberLabel, forgetLabel,
 } from "../logic.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -314,13 +314,31 @@ test("labelUses lists each label once, most used first, with its most common col
   assert.deepEqual(labelUses([]), []);
 });
 
-test("matchLabels keeps the uses that contain what is typed, and everything when nothing is typed", () => {
-  const uses = [{ text: "code review", color: "blue" }, { text: "CR", color: "orange" }, { text: "rest", color: "red" }];
-  assert.deepEqual(matchLabels(uses, "").map((u) => u.text), ["code review", "CR", "rest"]);
-  assert.deepEqual(matchLabels(uses, "CODE").map((u) => u.text), ["code review"]);
-  assert.deepEqual(matchLabels(uses, "re").map((u) => u.text), ["code review", "rest"]);
-  assert.deepEqual(matchLabels(uses, "nothing"), []);
-  assert.equal(matchLabels(uses, "", 2).length, 2);
+test("matchLabels keeps the labels that contain what is typed, A to Z, and all of them when nothing is typed", () => {
+  const library = [{ text: "rest", color: "red" }, { text: "code review", color: "blue" }, { text: "CR", color: "orange" }];
+  assert.deepEqual(matchLabels(library, "").map((u) => u.text), ["code review", "CR", "rest"]);
+  assert.deepEqual(matchLabels(library, "CODE").map((u) => u.text), ["code review"]);
+  assert.deepEqual(matchLabels(library, "re").map((u) => u.text), ["code review", "rest"]);
+  assert.deepEqual(matchLabels(library, "nothing"), []);
+  assert.deepEqual(matchLabels(undefined, ""), []);
+  assert.equal(matchLabels(Array.from({ length: 30 }, (_, i) => ({ text: `label ${i}`, color: "red" })), "").length, 30);
+});
+
+test("rememberLabel keeps one entry per label with its latest color, and ignores empty text", () => {
+  const first = rememberLabel([], { text: "Blocked", color: "red" });
+  assert.deepEqual(first, [{ text: "Blocked", color: "red" }]);
+  assert.deepEqual(rememberLabel(first, { text: "  blocked ", color: "blue" }), [{ text: "blocked", color: "blue" }]);
+  assert.deepEqual(rememberLabel(first, { text: "design", color: "nope" }), [{ text: "Blocked", color: "red" }, { text: "design", color: "red" }]);
+  assert.deepEqual(rememberLabel(first, { text: "  ", color: "red" }), first);
+  assert.deepEqual(rememberLabel(undefined, { text: "x", color: "gray" }), [{ text: "x", color: "gray" }]);
+  assert.deepEqual(matchLabels(first, "").map((u) => u.text), ["Blocked"]);
+});
+
+test("forgetLabel removes a label from the library, ignoring case, and leaves the rest", () => {
+  const library = [{ text: "CR", color: "orange" }, { text: "rest", color: "red" }];
+  assert.deepEqual(forgetLabel(library, " cr "), [{ text: "rest", color: "red" }]);
+  assert.deepEqual(forgetLabel(library, "nothing"), library);
+  assert.deepEqual(forgetLabel(undefined, "cr"), []);
 });
 
 test("your own comments, reviews and review comments do not change the dot", () => {

@@ -4,6 +4,15 @@ All notable changes to PR Watcher are recorded here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **Label library:** every label you add is remembered, so the label form keeps offering it after no pull request uses it. The first run starts from the labels already on your pull requests.
+- **Forget a label:** hover a label in the label form's list and click its × to remove it from the list. Pull requests keep their labels.
+
+### Changed
+
+- The label form lists every remembered label, sorted A to Z, not only the most used labels on your pull requests. It narrows as you type, and scrolls when the list is long. The form is taller to fit the list.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

@@ -17,8 +17,8 @@ import { SCENE, DEFAULT_HOME, assertDemoHome, stopDemo, demoStatus } from "./bui
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(here, "..", "docs", "screenshots");
 const PANEL_WIDTH = 340;
-// The label form is 340x312 and centred over the window; this adds a margin around it.
-const DIALOG_CROP = { width: 380, height: 352 };
+// The label form is 340x380 and centred over the window; this adds a margin around it.
+const DIALOG_CROP = { width: 380, height: 420 };
 const BUILD = join(here, "build.mjs");
 
 const scene = JSON.parse(readFileSync(SCENE, "utf8"));

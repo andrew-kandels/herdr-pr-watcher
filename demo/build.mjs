@@ -142,7 +142,7 @@ export function patchMain(text, scene, labelForm) {
     .replace(openAnchor, `    this.watchQueue(cx);
     {
       const DEMO = ${JSON.stringify(demo)};
-      openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 312, props: { label: true, key: DEMO.key, title: DEMO.title, known: labelUses(this.items), demoText: DEMO.text, demoColor: DEMO.color } });
+      openOverlay({ mod: MOD, kind: "dialog", width: 340, height: 380, props: { label: true, key: DEMO.key, title: DEMO.title, known: this.library, demoText: DEMO.text, demoColor: DEMO.color } });
     }
   }
 `);

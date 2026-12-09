@@ -43,7 +43,7 @@ Whenever you add or change a feature that shows up on screen, update the screens
 
 #### Tests
 
-- The mod's tests (49) cover `logic.js`: references, CI summaries, the dot, notifications, sorting, config, the layout check, reading a `gh pr create` result, labels, and multi-URL paste. They also cover `agents.js`, checked against temporary copies of each agent's config files, and `capture/record.mjs`, run end to end with a temporary Herdr home.
+- The mod's tests (54) cover `logic.js`: references, CI summaries, the dot, notifications, sorting, config, the layout check, reading a `gh pr create` result, labels, and multi-URL paste. They also cover `agents.js`, checked against temporary copies of each agent's config files, and `capture/record.mjs`, run end to end with a temporary Herdr home.
 - The demo's tests (8) check the scene, the dot targets, the guard against your real home, the label-form patch, and that each stub exports what the mod imports from it.
 - `github.js` and `main.js` need `gh` and a running Herdr. The fixture in `tests/fixtures/pr.json` is a GraphQL pull request node, so parsing can be tested without GitHub.
 
